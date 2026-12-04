@@ -1,6 +1,8 @@
 package de.sportplatzfinder.backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -10,27 +12,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.GeometryFactory;
-import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
-import de.sportplatzfinder.backend.model.Benutzer;
-import de.sportplatzfinder.backend.model.Bewertung;
-import de.sportplatzfinder.backend.model.Sportplatz;
-import de.sportplatzfinder.backend.model.Status;
-import de.sportplatzfinder.backend.repository.BewertungRepository;
-import de.sportplatzfinder.backend.repository.SportplatzRepository;
+import de.sportplatzfinder.backend.services.RatingService.RatingRequest;
+import de.sportplatzfinder.backend.services.RatingService.RatingResponse;
+import de.sportplatzfinder.backend.services.RatingService;
 
 @WebMvcTest(RatingController.class)
 class RatingControllerTest {
@@ -39,49 +35,18 @@ class RatingControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private BewertungRepository ratingRepository;
-    @MockitoBean
-    private SportplatzRepository facilityRepository;
-    @MockitoBean
-    private CurrentUserResolver currentUserResolver;
+    private RatingService ratingService;
 
-    private Benutzer currentUser;
-    private Benutzer otherUser;
-    private Sportplatz facility;
-
-    private static Benutzer user(long id, String keycloakId) {
-        Benutzer user = new Benutzer(keycloakId);
-        ReflectionTestUtils.setField(user, "id", id);
-        return user;
-    }
-
-    private Bewertung rating(long id, Benutzer author, int stars) {
-        Bewertung rating = new Bewertung(author, facility, stars, "Text");
-        ReflectionTestUtils.setField(rating, "id", id);
-        return rating;
-    }
-
-    @BeforeEach
-    void setUp() {
-        currentUser = user(1, "kc-current");
-        otherUser = user(2, "kc-other");
-        facility = new Sportplatz(otherUser, "Bolzplatz", null,
-                new GeometryFactory(new PrecisionModel(), 4326).createPoint(new Coordinate(8.68, 50.11)),
-                null, null, null, null);
-        ReflectionTestUtils.setField(facility, "id", 10L);
-        facility.setStatus(Status.APPROVED);
-
-        when(facilityRepository.findById(10L)).thenReturn(Optional.of(facility));
-        when(currentUserResolver.resolve(any())).thenReturn(currentUser);
-        when(ratingRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    private static RatingResponse response(long id, int stars, String text, boolean own) {
+        return new RatingResponse(id, stars, text, LocalDateTime.now(), own);
     }
 
     @Test
-    void listMarksOwnRating() throws Exception {
-        when(ratingRepository.findBySportplatzId(10L))
-                .thenReturn(List.of(rating(1, currentUser, 5), rating(2, otherUser, 3)));
+    void listPassesKeycloakIdToService() throws Exception {
+        when(ratingService.list(10L, "kc-current"))
+                .thenReturn(List.of(response(1, 5, "Top", true), response(2, 3, null, false)));
 
-        mockMvc.perform(get("/api/sportplaetze/10/bewertungen").with(jwt()))
+        mockMvc.perform(get("/api/sportplaetze/10/bewertungen").with(jwt().jwt(j -> j.subject("kc-current"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ownRating").value(true))
                 .andExpect(jsonPath("$[1].ownRating").value(false));
@@ -89,9 +54,11 @@ class RatingControllerTest {
 
     @Test
     void createReturns201() throws Exception {
-        when(ratingRepository.findByBenutzerId(1L)).thenReturn(List.of());
+        when(ratingService.create(eq(10L), eq(new RatingRequest(4, "Gut")), eq("kc-current")))
+                .thenReturn(response(1, 4, "Gut", true));
 
-        mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt()).with(csrf())
+        mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt().jwt(j -> j.subject("kc-current")))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":4,\"text\":\"Gut\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.stars").value(4))
@@ -99,13 +66,13 @@ class RatingControllerTest {
     }
 
     @Test
-    void secondRatingBySameUserReturns409() throws Exception {
-        when(ratingRepository.findByBenutzerId(1L)).thenReturn(List.of(rating(1, currentUser, 5)));
+    void conflictFromServiceReturns409() throws Exception {
+        when(ratingService.create(anyLong(), any(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "bereits bewertet"));
 
         mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":3}"))
                 .andExpect(status().isConflict());
-        verify(ratingRepository, never()).save(any());
     }
 
     @Test
@@ -113,23 +80,16 @@ class RatingControllerTest {
         mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":6}"))
                 .andExpect(status().isBadRequest());
-        verify(ratingRepository, never()).save(any());
+        verifyNoInteractions(ratingService);
     }
 
     @Test
-    void ratingPendingFacilityReturns404() throws Exception {
-        facility.setStatus(Status.PENDING);
+    void updateReturns200() throws Exception {
+        when(ratingService.update(eq(10L), eq(1L), eq(new RatingRequest(5, "Doch super")), eq("kc-current")))
+                .thenReturn(response(1, 5, "Doch super", true));
 
-        mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt()).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":3}"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void updateOwnRating() throws Exception {
-        when(ratingRepository.findById(1L)).thenReturn(Optional.of(rating(1, currentUser, 2)));
-
-        mockMvc.perform(put("/api/sportplaetze/10/bewertungen/1").with(jwt()).with(csrf())
+        mockMvc.perform(put("/api/sportplaetze/10/bewertungen/1").with(jwt().jwt(j -> j.subject("kc-current")))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":5,\"text\":\"Doch super\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stars").value(5))
@@ -137,18 +97,19 @@ class RatingControllerTest {
     }
 
     @Test
-    void updatingOtherUsersRatingReturns403() throws Exception {
-        when(ratingRepository.findById(2L)).thenReturn(Optional.of(rating(2, otherUser, 1)));
+    void forbiddenFromServiceReturns403() throws Exception {
+        when(ratingService.update(anyLong(), anyLong(), any(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "nicht erlaubt"));
 
         mockMvc.perform(put("/api/sportplaetze/10/bewertungen/2").with(jwt()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":5}"))
                 .andExpect(status().isForbidden());
-        verify(ratingRepository, never()).save(any());
     }
 
     @Test
     void returns401WithoutToken() throws Exception {
         mockMvc.perform(get("/api/sportplaetze/10/bewertungen")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(ratingService);
     }
 
 }
