@@ -1,7 +1,7 @@
-package de.sportplatzfinder.backend.controller;
+package de.sportplatzfinder.backend.services;
 
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import de.sportplatzfinder.backend.model.Benutzer;
 import de.sportplatzfinder.backend.repository.BenutzerRepository;
@@ -19,8 +19,8 @@ public class CurrentUserResolver {
         this.userRepository = userRepository;
     }
 
-    public Benutzer resolve(Jwt jwt) {
-        String keycloakId = jwt.getSubject();
+    @Transactional
+    public Benutzer resolve(String keycloakId) {
         return userRepository.findByKeycloakId(keycloakId)
                 .orElseGet(() -> userRepository.save(new Benutzer(keycloakId)));
     }
