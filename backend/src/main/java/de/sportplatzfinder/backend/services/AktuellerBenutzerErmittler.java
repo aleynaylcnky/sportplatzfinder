@@ -11,18 +11,18 @@ import de.sportplatzfinder.backend.repository.BenutzerRepository;
  * Existiert noch kein Eintrag in der Tabelle benutzer, wird er beim ersten Zugriff angelegt.
  */
 @Component
-public class CurrentUserResolver {
+public class AktuellerBenutzerErmittler {
 
-    private final BenutzerRepository userRepository;
+    private final BenutzerRepository benutzerRepository;
 
-    public CurrentUserResolver(BenutzerRepository userRepository) {
-        this.userRepository = userRepository;
+    public AktuellerBenutzerErmittler(BenutzerRepository benutzerRepository) {
+        this.benutzerRepository = benutzerRepository;
     }
 
     @Transactional
-    public Benutzer resolve(String keycloakId) {
-        return userRepository.findByKeycloakId(keycloakId)
-                .orElseGet(() -> userRepository.save(new Benutzer(keycloakId)));
+    public Benutzer ermitteln(String keycloakId) {
+        return benutzerRepository.findByKeycloakId(keycloakId)
+                .orElseGet(() -> benutzerRepository.save(new Benutzer(keycloakId)));
     }
 
 }
