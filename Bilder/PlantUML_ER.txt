@@ -18,6 +18,8 @@ entity Sportplatz {
   untergrund : Text
   beleuchtung : Boolean
   anzahl_koerbe : Zahl
+  anzahl_tore : Zahl
+  anzahl_spielfelder : Zahl
   kostenlos : Boolean
   status : Text
 }
