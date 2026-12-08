@@ -15,23 +15,23 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import de.sportplatzfinder.backend.services.SportTypeService;
-import de.sportplatzfinder.backend.services.SportTypeService.SportTypeResponse;
+import de.sportplatzfinder.backend.services.SportartService;
+import de.sportplatzfinder.backend.services.SportartService.SportartAntwort;
 
-@WebMvcTest(SportTypeController.class)
-class SportTypeControllerTest {
+@WebMvcTest(SportartController.class)
+class SportartControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private SportTypeService sportTypeService;
+    private SportartService sportartService;
 
     @Test
-    void listReturnsSportTypes() throws Exception {
-        when(sportTypeService.findAll()).thenReturn(List.of(
-                new SportTypeResponse(2, "Basketball"),
-                new SportTypeResponse(1, "Fußball")));
+    void auflistenGibtSportartenZurueck() throws Exception {
+        when(sportartService.alleLaden()).thenReturn(List.of(
+                new SportartAntwort(2, "Basketball"),
+                new SportartAntwort(1, "Fußball")));
 
         mockMvc.perform(get("/api/sportarten").with(jwt()))
                 .andExpect(status().isOk())
@@ -42,9 +42,9 @@ class SportTypeControllerTest {
     }
 
     @Test
-    void returns401WithoutToken() throws Exception {
+    void ohneTokenGibt401Zurueck() throws Exception {
         mockMvc.perform(get("/api/sportarten")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(sportTypeService);
+        verifyNoInteractions(sportartService);
     }
 
 }

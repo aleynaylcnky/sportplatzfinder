@@ -24,92 +24,93 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
-import de.sportplatzfinder.backend.services.RatingService.RatingRequest;
-import de.sportplatzfinder.backend.services.RatingService.RatingResponse;
-import de.sportplatzfinder.backend.services.RatingService;
+import de.sportplatzfinder.backend.services.BewertungService;
+import de.sportplatzfinder.backend.services.BewertungService.BewertungAnfrage;
+import de.sportplatzfinder.backend.services.BewertungService.BewertungAntwort;
 
-@WebMvcTest(RatingController.class)
-class RatingControllerTest {
+@WebMvcTest(BewertungController.class)
+class BewertungControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private RatingService ratingService;
+    private BewertungService bewertungService;
 
-    private static RatingResponse response(long id, int stars, String text, boolean own) {
-        return new RatingResponse(id, stars, text, LocalDateTime.now(), own);
+    private static BewertungAntwort antwort(long id, int sterne, String text, boolean eigene) {
+        return new BewertungAntwort(id, sterne, text, LocalDateTime.now(), eigene);
     }
 
     @Test
-    void listPassesKeycloakIdToService() throws Exception {
-        when(ratingService.list(10L, "kc-current"))
-                .thenReturn(List.of(response(1, 5, "Top", true), response(2, 3, null, false)));
+    void auflistenGibtKeycloakIdAnServiceWeiter() throws Exception {
+        when(bewertungService.auflisten(10L, "kc-current"))
+                .thenReturn(List.of(antwort(1, 5, "Top", true), antwort(2, 3, null, false)));
 
         mockMvc.perform(get("/api/sportplaetze/10/bewertungen").with(jwt().jwt(j -> j.subject("kc-current"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].ownRating").value(true))
-                .andExpect(jsonPath("$[1].ownRating").value(false));
+                .andExpect(jsonPath("$[0].eigeneBewertung").value(true))
+                .andExpect(jsonPath("$[1].eigeneBewertung").value(false));
     }
 
     @Test
-    void createReturns201() throws Exception {
-        when(ratingService.create(eq(10L), eq(new RatingRequest(4, "Gut")), eq("kc-current")))
-                .thenReturn(response(1, 4, "Gut", true));
+    void erstellenGibt201Zurueck() throws Exception {
+        when(bewertungService.erstellen(eq(10L), eq(new BewertungAnfrage(4, "Gut")), eq("kc-current")))
+                .thenReturn(antwort(1, 4, "Gut", true));
 
         mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt().jwt(j -> j.subject("kc-current")))
                         .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":4,\"text\":\"Gut\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sterne\":4,\"text\":\"Gut\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.stars").value(4))
-                .andExpect(jsonPath("$.ownRating").value(true));
+                .andExpect(jsonPath("$.sterne").value(4))
+                .andExpect(jsonPath("$.eigeneBewertung").value(true));
     }
 
     @Test
-    void conflictFromServiceReturns409() throws Exception {
-        when(ratingService.create(anyLong(), any(), any()))
+    void konfliktAusServiceGibt409Zurueck() throws Exception {
+        when(bewertungService.erstellen(anyLong(), any(), any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "bereits bewertet"));
 
         mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt()).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":3}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sterne\":3}"))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void starsOutsideOneToFiveReturns400() throws Exception {
+    void sterneAusserhalbEinsBisFuenfGeben400Zurueck() throws Exception {
         mockMvc.perform(post("/api/sportplaetze/10/bewertungen").with(jwt()).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":6}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sterne\":6}"))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(ratingService);
+        verifyNoInteractions(bewertungService);
     }
 
     @Test
-    void updateReturns200() throws Exception {
-        when(ratingService.update(eq(10L), eq(1L), eq(new RatingRequest(5, "Doch super")), eq("kc-current")))
-                .thenReturn(response(1, 5, "Doch super", true));
+    void bearbeitenGibt200Zurueck() throws Exception {
+        when(bewertungService.bearbeiten(eq(10L), eq(1L), eq(new BewertungAnfrage(5, "Doch super")),
+                eq("kc-current")))
+                .thenReturn(antwort(1, 5, "Doch super", true));
 
         mockMvc.perform(put("/api/sportplaetze/10/bewertungen/1").with(jwt().jwt(j -> j.subject("kc-current")))
                         .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":5,\"text\":\"Doch super\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sterne\":5,\"text\":\"Doch super\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.stars").value(5))
+                .andExpect(jsonPath("$.sterne").value(5))
                 .andExpect(jsonPath("$.text").value("Doch super"));
     }
 
     @Test
-    void forbiddenFromServiceReturns403() throws Exception {
-        when(ratingService.update(anyLong(), anyLong(), any(), any()))
+    void verbotenAusServiceGibt403Zurueck() throws Exception {
+        when(bewertungService.bearbeiten(anyLong(), anyLong(), any(), any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "nicht erlaubt"));
 
         mockMvc.perform(put("/api/sportplaetze/10/bewertungen/2").with(jwt()).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stars\":5}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sterne\":5}"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void returns401WithoutToken() throws Exception {
+    void ohneTokenGibt401Zurueck() throws Exception {
         mockMvc.perform(get("/api/sportplaetze/10/bewertungen")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(ratingService);
+        verifyNoInteractions(bewertungService);
     }
 
 }
