@@ -25,7 +25,8 @@ services:
       DB_URL: jdbc:postgresql://database:5432/${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI}
+      KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_HOST_PORT:-8081}/realms/sportplatzfinder
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sportplatzfinder/protocol/openid-connect/certs
     ports:
       - "8080:8080"
     depends_on:
