@@ -38,6 +38,12 @@ public class Sportplatz {
     @Column(name = "anzahl_koerbe")
     private Integer anzahlKoerbe;
 
+    @Column(name = "anzahl_tore")
+    private Integer anzahlTore;
+
+    @Column(name = "anzahl_spielfelder")
+    private Integer anzahlSpielfelder;
+
     @Column(name = "kostenlos")
     private Boolean kostenlos;
 
@@ -59,7 +65,8 @@ public class Sportplatz {
     }
 
     public Sportplatz(Benutzer benutzer, String name, String beschreibung, Point standort,
-                      String untergrund, Boolean beleuchtung, Integer anzahlKoerbe, Boolean kostenlos) {
+                      String untergrund, Boolean beleuchtung, Integer anzahlKoerbe, Integer anzahlTore, 
+                      Integer anzahlSpielfelder, Boolean kostenlos) {
         this.benutzer = benutzer;
         this.name = name;
         this.beschreibung = beschreibung;
@@ -67,6 +74,8 @@ public class Sportplatz {
         this.untergrund = untergrund;
         this.beleuchtung = beleuchtung;
         this.anzahlKoerbe = anzahlKoerbe;
+        this.anzahlTore = anzahlTore;
+        this.anzahlSpielfelder = anzahlSpielfelder;
         this.kostenlos = kostenlos;
     }
 
@@ -128,6 +137,22 @@ public class Sportplatz {
 
     public void setAnzahlKoerbe(Integer anzahlKoerbe) {
         this.anzahlKoerbe = anzahlKoerbe;
+    }
+
+    public Integer getAnzahlTore() {
+        return anzahlTore;
+    }
+
+    public void setAnzahlTore(Integer anzahlTore) {
+        this.anzahlTore = anzahlTore;
+    }
+    
+    public Integer getAnzahlSpielfelder() {
+        return anzahlSpielfelder;
+    }
+
+    public void setAnzahlSpielfelder(Integer anzahlSpielfelder) {
+        this.anzahlSpielfelder = anzahlSpielfelder;
     }
 
     public Boolean getKostenlos() {
