@@ -15,4 +15,6 @@ public interface KorrekturmeldungRepository extends JpaRepository<Korrekturmeldu
 
   List<Korrekturmeldung> findBySportplatzId(long sportplatzId);
 
+  List<Korrekturmeldung> findByBenutzerIdOrderByErstelltAmDesc(long benutzerId);
+
 }
