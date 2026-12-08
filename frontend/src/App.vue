@@ -3,16 +3,21 @@ import { ref } from 'vue';
 import keycloak from './keycloak';
 import SportplatzMap from './components/SportplatzMap.vue';
 
+// Reaktiver Authentifizierungsstatus und Benutzerdaten aus dem Keycloak-Token
 const isAuthenticated = ref(keycloak.authenticated);
 const username = ref(keycloak.tokenParsed?.preferred_username || '');
 const roles = ref(keycloak.realmAccess?.roles || []);
 
+// Leitet zur Keycloak-Login-Seite weiter
 const login = () => keycloak.login();
+
+// Meldet den Benutzer ab und kehrt zur Startseite zurück
 const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
 </script>
 
 <template>
   <div class="app-container">
+    <!-- Obere Navigationsleiste mit Titel und Login-/Logout-Steuerung -->
     <header class="navbar">
       <h1>Sportplatzfinder</h1>
       <div class="auth-controls">
@@ -29,6 +34,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
       </div>
     </header>
 
+    <!-- Hauptbereich mit interaktiver Sportplatz-Karte -->
     <main class="content">
       <SportplatzMap />
     </main>
@@ -36,6 +42,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
 </template>
 
 <style scoped>
+/* Gesamtlayout über die volle Bildschirmhöhe */
 .app-container {
   font-family: system-ui, -apple-system, sans-serif;
   height: 100vh;
@@ -43,6 +50,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   flex-direction: column;
 }
 
+/* Navigationsleiste */
 .navbar {
   display: flex;
   justify-content: space-between;
@@ -63,6 +71,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   gap: 1rem;
 }
 
+/* Schaltflächen */
 .btn {
   padding: 0.45rem 1rem;
   border: none;
@@ -81,6 +90,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   color: white;
 }
 
+/* Karten-Container */
 .content {
   flex: 1;
   display: flex;

@@ -7,6 +7,7 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import keycloak from '../keycloak';
 
+// Standard-Marker-Icons von Leaflet für den Vite-Bundler explizit registrieren
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
@@ -14,6 +15,7 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
+// Referenzen auf DOM-Elemente, geladene Daten und Statusmeldungen
 const mapContainer = ref(null);
 const sportplaetze = ref([]);
 const verfuegbareSportarten = ref([]);
@@ -21,13 +23,13 @@ const statusMeldung = ref('Lade Sportplätze...');
 const fehlerMeldung = ref('');
 const erfolgsMeldung = ref('');
 
-// Filter-Zustände
+// Filter-Zustände für Name, Sportart und Umkreissuche
 const filterName = ref('');
 const filterSportart = ref('');
 const filterUmkreisAktiv = ref(false);
 const filterRadiusKm = ref(5);
 
-// Formular für neuen Sportplatz
+// Zustände und Eingabefelder für das Formular zum Einreichen neuer Sportplätze
 const formOffen = ref(false);
 const sendetFormular = ref(false);
 const formular = ref({
@@ -42,11 +44,15 @@ const formular = ref({
   sportartIds: [],
 });
 
+// Interne Leaflet-Instanzen (nicht reaktiv, um Performance-Probleme zu vermeiden)
 let map = null;
 let markerLayer = null;
 let umkreisKreis = null;
 let vorschauMarker = null;
 
+/**
+ * Aktualisiert bei Bedarf das Keycloak-Token und gibt den Authorization-Header zurück.
+ */
 const authHeaderErstellen = async () => {
   const headers = {};
   if (keycloak.authenticated) {
@@ -58,6 +64,10 @@ const authHeaderErstellen = async () => {
   return headers;
 };
 
+/**
+ * Lädt alle verfügbaren Sportarten vom Backend (GET /api/sportarten)
+ * für das Filter-Dropdown und die Formular-Auswahl.
+ */
 const sportartenLaden = async () => {
   try {
     const headers = await authHeaderErstellen();
@@ -70,6 +80,10 @@ const sportartenLaden = async () => {
   }
 };
 
+/**
+ * Lädt freigegebene Sportplätze (Status APPROVED) unter Berücksichtigung
+ * der aktiven Filter vom Backend (GET /api/sportplaetze).
+ */
 const sportplaetzeLaden = async () => {
   fehlerMeldung.value = '';
   statusMeldung.value = 'Lade Sportplätze...';
@@ -78,12 +92,15 @@ const sportplaetzeLaden = async () => {
     const headers = await authHeaderErstellen();
     const params = new URLSearchParams();
 
+    // Optionale Suchparameter anhängen
     if (filterName.value.trim()) {
       params.append('name', filterName.value.trim());
     }
     if (filterSportart.value) {
       params.append('sportart', filterSportart.value);
     }
+
+    // Umkreissuche nutzt die aktuelle Kartenmitte und rechnet Kilometer in Meter um
     if (filterUmkreisAktiv.value && map) {
       const zentrum = map.getCenter();
       const radiusMeter = Number(filterRadiusKm.value) * 1000;
@@ -124,6 +141,9 @@ const sportplaetzeLaden = async () => {
   }
 };
 
+/**
+ * Setzt alle Suchfilter auf die Standardwerte zurück und lädt alle Plätze neu.
+ */
 const filterZuruecksetzen = () => {
   filterName.value = '';
   filterSportart.value = '';
@@ -132,6 +152,9 @@ const filterZuruecksetzen = () => {
   sportplaetzeLaden();
 };
 
+/**
+ * Zeichnet oder aktualisiert den Suchradius als blauen Kreis auf der Karte.
+ */
 const umkreisZeichnen = (zentrum, radiusMeter) => {
   if (umkreisKreis) {
     umkreisKreis.remove();
@@ -145,6 +168,10 @@ const umkreisZeichnen = (zentrum, radiusMeter) => {
   }).addTo(map);
 };
 
+/**
+ * Entfernt alte Marker und setzt für jeden geladenen Sportplatz einen Marker
+ * samt Info-Popup auf die Karte.
+ */
 const markerAktualisieren = (liste) => {
   if (!markerLayer) return;
   markerLayer.clearLayers();
@@ -171,6 +198,9 @@ const markerAktualisieren = (liste) => {
   });
 };
 
+/**
+ * Öffnet oder schließt das Eingabeformular und verwaltet den grünen Vorschau-Marker.
+ */
 const formularUmschalten = () => {
   formOffen.value = !formOffen.value;
   fehlerMeldung.value = '';
@@ -187,6 +217,9 @@ const formularUmschalten = () => {
   }
 };
 
+/**
+ * Setzt oder verschiebt den grünen Punkt für den neu einzutragenden Standort.
+ */
 const vorschauMarkerSetzen = (lat, lng) => {
   if (!map) return;
   if (vorschauMarker) {
@@ -204,6 +237,10 @@ const vorschauMarkerSetzen = (lat, lng) => {
   }
 };
 
+/**
+ * Validiert das Formular und sendet den neuen Sportplatz per POST /api/sportplaetze
+ * an das Backend (wird dort zunächst mit Status PENDING angelegt).
+ */
 const sportplatzEinreichen = async () => {
   fehlerMeldung.value = '';
   erfolgsMeldung.value = '';
@@ -223,6 +260,7 @@ const sportplatzEinreichen = async () => {
     const headers = await authHeaderErstellen();
     headers['Content-Type'] = 'application/json';
 
+    // Datenstruktur entsprechend SportplatzService.SportplatzAnfrage aufbauen
     const payload = {
       name: formular.value.name.trim(),
       beschreibung: formular.value.beschreibung.trim() || null,
@@ -251,6 +289,8 @@ const sportplatzEinreichen = async () => {
 
     erfolgsMeldung.value =
       'Sportplatz eingereicht! Er hat den Status PENDING und erscheint auf der Karte, sobald ein Admin ihn freigibt.';
+
+    // Formularfelder nach erfolgreichem Speichern zurücksetzen
     formular.value.name = '';
     formular.value.beschreibung = '';
     formular.value.untergrund = '';
@@ -269,7 +309,12 @@ const sportplatzEinreichen = async () => {
   }
 };
 
+/**
+ * Initialisiert die Leaflet-Karte nach dem Laden der Komponente,
+ * registriert den Karten-Klick für Koordinaten und lädt Initialdaten.
+ */
 onMounted(() => {
+  // Startansicht auf Esslingen am Neckar zentrieren
   map = L.map(mapContainer.value).setView([48.7426, 9.3201], 13);
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -279,7 +324,7 @@ onMounted(() => {
 
   markerLayer = L.layerGroup().addTo(map);
 
-  // Klick auf Karte übernimmt Koordinaten, wenn das Formular offen ist
+  // Bei geöffnetem Formular übernimmt ein Klick auf die Karte die Koordinaten
   map.on('click', (e) => {
     if (formOffen.value) {
       formular.value.breitengrad = Number(e.latlng.lat.toFixed(6));
@@ -295,7 +340,7 @@ onMounted(() => {
 
 <template>
   <div class="map-wrapper">
-    <!-- Filter- & Aktionsleiste -->
+    <!-- Filter- und Aktionsleiste oberhalb der Karte -->
     <div class="toolbar">
       <div class="filters">
         <input
@@ -336,19 +381,20 @@ onMounted(() => {
         <button @click="filterZuruecksetzen" class="btn btn-light">Zurücksetzen</button>
       </div>
 
+      <!-- Button zum Einblenden des Eingabeformulars (nur für eingeloggte Nutzer) -->
       <button v-if="keycloak.authenticated" @click="formularUmschalten" class="btn btn-success">
         {{ formOffen ? 'Abbrechen' : '+ Sportplatz eintragen' }}
       </button>
     </div>
 
-    <!-- Status- und Hinweismeldungen -->
+    <!-- Status-, Erfolgs- und Fehlermeldungen -->
     <div class="status-bar">
       <span v-if="fehlerMeldung" class="error-text">{{ fehlerMeldung }}</span>
       <span v-else-if="erfolgsMeldung" class="success-text">{{ erfolgsMeldung }}</span>
       <span v-else class="info-text">{{ statusMeldung }}</span>
     </div>
 
-    <!-- Hauptbereich: Karte + optionales Formular-Panel -->
+    <!-- Hauptbereich: Interaktive Karte links, optionales Eingabeformular rechts -->
     <div class="main-area">
       <div ref="mapContainer" class="map-container"></div>
 
@@ -440,6 +486,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* Layout der Karten-Komponente */
 .map-wrapper {
   flex: 1;
   display: flex;
@@ -447,6 +494,7 @@ onMounted(() => {
   height: 100%;
 }
 
+/* Filter- und Aktionsleiste */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -495,6 +543,7 @@ onMounted(() => {
   cursor: pointer;
 }
 
+/* Schaltflächen */
 .btn {
   padding: 0.42rem 0.85rem;
   border: none;
@@ -519,6 +568,7 @@ onMounted(() => {
   color: white;
 }
 
+/* Statusleiste */
 .status-bar {
   padding: 0.4rem 1.5rem;
   background-color: #f1f5f9;
@@ -540,6 +590,7 @@ onMounted(() => {
   font-weight: 600;
 }
 
+/* Hauptbereich (Karte + Seitenpanel) */
 .main-area {
   flex: 1;
   display: flex;
@@ -552,6 +603,7 @@ onMounted(() => {
   min-height: 450px;
 }
 
+/* Formular-Seitenleiste */
 .side-panel {
   width: 360px;
   max-width: 100%;
