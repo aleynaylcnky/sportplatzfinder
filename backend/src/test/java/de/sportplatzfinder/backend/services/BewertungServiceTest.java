@@ -74,7 +74,7 @@ class BewertungServiceTest {
         andererBenutzer = benutzer(2, "kc-other");
         sportplatz = new Sportplatz(andererBenutzer, "Bolzplatz", null,
                 new GeometryFactory(new PrecisionModel(), 4326).createPoint(new Coordinate(8.68, 50.11)),
-                null, null, null, null);
+                null, null, null, null, null, null);
         ReflectionTestUtils.setField(sportplatz, "id", 10L);
         sportplatz.setStatus(Status.APPROVED);
 
