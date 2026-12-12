@@ -52,6 +52,8 @@ public class SportplatzService {
             @Size(max = 100) String untergrund,
             Boolean beleuchtung,
             @PositiveOrZero Integer anzahlKoerbe,
+            @PositiveOrZero Integer anzahlTore,
+            @PositiveOrZero Integer anzahlSpielfelder,
             Boolean kostenlos,
             @NotEmpty Set<Long> sportartIds) {
     }
@@ -65,6 +67,8 @@ public class SportplatzService {
             String untergrund,
             Boolean beleuchtung,
             Integer anzahlKoerbe,
+            Integer anzahlTore,
+            Integer anzahlSpielfelder,
             Boolean kostenlos,
             Status status,
             List<String> sportarten) {
@@ -129,7 +133,7 @@ public class SportplatzService {
         Point standort = GEOMETRIE_FABRIK.createPoint(new Coordinate(anfrage.laengengrad(), anfrage.breitengrad()));
         Sportplatz sportplatz = new Sportplatz(aktuellerBenutzerErmittler.ermitteln(keycloakId),
                 anfrage.name().trim(), anfrage.beschreibung(), standort, anfrage.untergrund(),
-                anfrage.beleuchtung(), anfrage.anzahlKoerbe(), anfrage.kostenlos());
+                anfrage.beleuchtung(), anfrage.anzahlKoerbe(), anfrage.anzahlTore(), anfrage.anzahlSpielfelder(), anfrage.kostenlos());
         sportplatz.setStatus(Status.PENDING);
         sportplatz.setSportarten(new HashSet<>(sportarten));
 
@@ -146,7 +150,7 @@ public class SportplatzService {
         // JTS: x = Längengrad, y = Breitengrad
         return new SportplatzAntwort(sportplatz.getId(), sportplatz.getName(), sportplatz.getBeschreibung(),
                 sportplatz.getStandort().getY(), sportplatz.getStandort().getX(), sportplatz.getUntergrund(),
-                sportplatz.getBeleuchtung(), sportplatz.getAnzahlKoerbe(), sportplatz.getKostenlos(),
+                sportplatz.getBeleuchtung(), sportplatz.getAnzahlKoerbe(), sportplatz.getAnzahlTore(), sportplatz.getAnzahlSpielfelder(), sportplatz.getKostenlos(),
                 sportplatz.getStatus(), sportarten);
     }
 

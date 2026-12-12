@@ -52,7 +52,7 @@ class SportplatzServiceTest {
 
     private Sportplatz sportplatz(long id, String name, Status status, String... sportarten) {
         Sportplatz sportplatz = new Sportplatz(new Benutzer("kc-1"), name, "Beschreibung",
-                GEOMETRIE_FABRIK.createPoint(new Coordinate(8.68, 50.11)), "Asphalt", true, 2, true);
+                GEOMETRIE_FABRIK.createPoint(new Coordinate(8.68, 50.11)), "Asphalt", true, 2, 2, 1, true);
         ReflectionTestUtils.setField(sportplatz, "id", id);
         sportplatz.setStatus(status);
         for (String sportart : sportarten) {
@@ -130,7 +130,7 @@ class SportplatzServiceTest {
         when(sportplatzRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         SportplatzAnfrage anfrage = new SportplatzAnfrage(" Neuer Platz ", null, 50.11, 8.68,
-                null, null, null, null, Set.of(1L));
+                null, null, null, null, null, null, Set.of(1L));
         SportplatzAntwort ergebnis = sportplatzService.einreichen(anfrage, "kc-1");
 
         assertThat(ergebnis.status()).isEqualTo(Status.PENDING);
@@ -146,7 +146,7 @@ class SportplatzServiceTest {
         when(sportartRepository.findAllById(Set.of(99L))).thenReturn(List.of());
 
         SportplatzAnfrage anfrage = new SportplatzAnfrage("Platz", null, 50.0, 8.0,
-                null, null, null, null, Set.of(99L));
+                null, null, null, null, null, null, Set.of(99L));
 
         assertThatThrownBy(() -> sportplatzService.einreichen(anfrage, "kc-1"))
                 .satisfies(e -> assertThat(statusVon(e)).isEqualTo(HttpStatus.BAD_REQUEST));

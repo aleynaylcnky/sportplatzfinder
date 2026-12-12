@@ -36,7 +36,7 @@ class SportplatzControllerTest {
     private SportplatzService sportplatzService;
 
     private static SportplatzAntwort antwort(long id, String name, Status status) {
-        return new SportplatzAntwort(id, name, "Beschreibung", 50.11, 8.68, "Asphalt", true, 2, true,
+        return new SportplatzAntwort(id, name, "Beschreibung", 50.11, 8.68, "Asphalt", true, 2, 2, 1, true,
                 status, List.of("Fußball"));
     }
 
