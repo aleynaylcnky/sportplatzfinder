@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import keycloak from './keycloak';
-import SportplatzMap from './components/SportplatzMap.vue';
+import SportFacilityMap from './components/SportFacilityMap.vue';
 
 // Reaktiver Authentifizierungsstatus und Benutzerdaten aus dem Keycloak-Token
 const isAuthenticated = ref(keycloak.authenticated);
@@ -36,7 +36,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
 
     <!-- Hauptbereich mit interaktiver Sportplatz-Karte -->
     <main class="content">
-      <SportplatzMap />
+      <SportFacilityMap />
     </main>
   </div>
 </template>
