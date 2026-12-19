@@ -25,6 +25,7 @@ const statusMessage = ref('Lade Sportplätze...');
 const errorMessage = ref('');
 const successMessage = ref('');
 const isFormOpen = ref(false);
+const isLocating = ref(false);
 const selectedCoordinates = ref({ latitude: 48.7426, longitude: 9.3201 });
 
 // Non-reactive Leaflet instances
@@ -32,6 +33,16 @@ let map = null;
 let markerLayer = null;
 let radiusCircle = null;
 let previewMarker = null;
+let userLocationMarker = null;
+
+/** Escapes dynamic text before embedding it inside Leaflet HTML popups. */
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 
 /**
  * Loads sports facilities via the API service and updates markers as well as the search radius.
@@ -73,6 +84,57 @@ const refreshFacilities = async (filter = {}) => {
 };
 
 /**
+ * Centers the map on the user's current GPS position using the browser Geolocation API.
+ */
+const locateUser = () => {
+  errorMessage.value = '';
+  if (!navigator.geolocation) {
+    errorMessage.value = 'Dein Browser unterstützt keine Standortbestimmung.';
+    return;
+  }
+
+  isLocating.value = true;
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      isLocating.value = false;
+      const lat = Number(position.coords.latitude.toFixed(6));
+      const lng = Number(position.coords.longitude.toFixed(6));
+
+      if (map) {
+        map.setView([lat, lng], 15);
+        if (userLocationMarker) {
+          userLocationMarker.setLatLng([lat, lng]);
+        } else {
+          userLocationMarker = L.circleMarker([lat, lng], {
+            radius: 8,
+            color: '#1d4ed8',
+            fillColor: '#3b82f6',
+            fillOpacity: 0.9,
+            weight: 2,
+          })
+            .bindTooltip('Mein Standort', { permanent: false })
+            .addTo(map);
+        }
+      }
+
+      if (isFormOpen.value) {
+        setPreviewMarker(lat, lng);
+      }
+      statusMessage.value = 'Karte auf deinen aktuellen Standort zentriert.';
+    },
+    (geoError) => {
+      isLocating.value = false;
+      if (geoError.code === geoError.PERMISSION_DENIED) {
+        errorMessage.value = 'Standortzugriff wurde verweigert.';
+      } else {
+        errorMessage.value = 'Standort konnte nicht ermittelt werden.';
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+};
+
+/**
  * Draws or updates the blue search radius circle on the map.
  */
 const drawRadius = (center, radiusMeters) => {
@@ -94,16 +156,20 @@ const updateMarkers = (facilities) => {
   markerLayer.clearLayers();
 
   facilities.forEach((facility) => {
-    const sportsText = facility.sports?.length ? facility.sports.join(', ') : 'Keine Angabe';
+    const sportsText = facility.sports?.length
+      ? facility.sports.map(escapeHtml).join(', ')
+      : 'Keine Angabe';
     const popupHtml = `
       <div style="min-width: 190px;">
-        <h3 style="margin: 0 0 6px 0; font-size: 1rem;">${facility.name}</h3>
+        <h3 style="margin: 0 0 6px 0; font-size: 1rem;">${escapeHtml(facility.name)}</h3>
         <p style="margin: 0 0 6px 0; color: #334155;"><strong>Sportarten:</strong> ${sportsText}</p>
-        ${facility.description ? `<p style="margin: 0 0 6px 0;">${facility.description}</p>` : ''}
+        ${facility.description ? `<p style="margin: 0 0 6px 0;">${escapeHtml(facility.description)}</p>` : ''}
         <ul style="margin: 0; padding-left: 16px; font-size: 0.85rem; color: #475569;">
-          ${facility.surface ? `<li>Untergrund: ${facility.surface}</li>` : ''}
+          ${facility.surface ? `<li>Untergrund: ${escapeHtml(facility.surface)}</li>` : ''}
           ${facility.lighting !== null ? `<li>Beleuchtung: ${facility.lighting ? 'Ja' : 'Nein'}</li>` : ''}
-          ${facility.hoopCount !== null ? `<li>Körbe: ${facility.hoopCount}</li>` : ''}
+          ${facility.hoopCount !== null ? `<li>Körbe: ${escapeHtml(facility.hoopCount)}</li>` : ''}
+          ${facility.goalCount !== null ? `<li>Tore: ${escapeHtml(facility.goalCount)}</li>` : ''}
+          ${facility.pitchCount !== null ? `<li>Spielfelder: ${escapeHtml(facility.pitchCount)}</li>` : ''}
           ${facility.isFree !== null ? `<li>Kostenlos: ${facility.isFree ? 'Ja' : 'Nein'}</li>` : ''}
         </ul>
       </div>
@@ -200,8 +266,10 @@ onMounted(async () => {
       :sports="availableSports"
       :is-authenticated="Boolean(keycloak.authenticated)"
       :is-form-open="isFormOpen"
+      :is-locating="isLocating"
       @search="refreshFacilities"
       @toggle-form="toggleForm"
+      @locate="locateUser"
     />
 
     <div class="status-bar">

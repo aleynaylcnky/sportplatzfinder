@@ -1,7 +1,10 @@
 <script setup>
 import { ref, watch } from 'vue';
 import keycloak from '../keycloak';
-import { createSportsFacility } from '../services/sportsFacilityApi';
+import { createSportsFacility, uploadPhoto } from '../services/sportsFacilityApi';
+
+const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const props = defineProps({
   sports: { type: Array, required: true },
@@ -12,6 +15,10 @@ const props = defineProps({
 const emit = defineEmits(['submitted', 'error', 'coordinates-changed']);
 
 const isSubmitting = ref(false);
+const selectedFiles = ref([]);
+const fileInput = ref(null);
+const localError = ref('');
+
 const form = ref({
   name: '',
   description: '',
@@ -20,6 +27,8 @@ const form = ref({
   surface: '',
   lighting: false,
   hoopCount: '',
+  goalCount: '',
+  pitchCount: '',
   isFree: true,
   sportIds: [],
 });
@@ -41,8 +50,59 @@ const updateCoordinates = () => {
   });
 };
 
-// Validates the form and submits the new sports facility to the backend
+const toOptionalNumber = (value) =>
+  value !== '' && value !== null && value !== undefined ? Number(value) : null;
+
+// Validates selected photos client-side before upload
+const handleFileChange = (event) => {
+  localError.value = '';
+  const files = Array.from(event.target.files || []);
+  const validFiles = [];
+  const rejected = [];
+
+  for (const file of files) {
+    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+      rejected.push(`${file.name} (nur JPG, PNG oder WebP)`);
+    } else if (file.size > MAX_PHOTO_SIZE_BYTES) {
+      rejected.push(`${file.name} (max. 5 MB)`);
+    } else {
+      validFiles.push(file);
+    }
+  }
+
+  selectedFiles.value = validFiles;
+  if (rejected.length > 0) {
+    localError.value = `Übersprungene Dateien: ${rejected.join(', ')}`;
+  }
+};
+
+const removeFile = (index) => {
+  selectedFiles.value.splice(index, 1);
+  if (selectedFiles.value.length === 0 && fileInput.value) {
+    fileInput.value.value = '';
+  }
+};
+
+const resetForm = () => {
+  form.value.name = '';
+  form.value.description = '';
+  form.value.surface = '';
+  form.value.lighting = false;
+  form.value.hoopCount = '';
+  form.value.goalCount = '';
+  form.value.pitchCount = '';
+  form.value.isFree = true;
+  form.value.sportIds = [];
+  selectedFiles.value = [];
+  localError.value = '';
+  if (fileInput.value) {
+    fileInput.value.value = '';
+  }
+};
+
+// Validates the form, creates the facility, and uploads optional photos
 const submitForm = async () => {
+  localError.value = '';
   if (!keycloak.authenticated) {
     emit('error', 'Bitte logge dich zuerst ein, um einen Sportplatz einzureichen.');
     return;
@@ -62,27 +122,41 @@ const submitForm = async () => {
       longitude: Number(form.value.longitude),
       surface: form.value.surface.trim() || null,
       lighting: form.value.lighting,
-      hoopCount:
-        form.value.hoopCount !== '' && form.value.hoopCount !== null
-          ? Number(form.value.hoopCount)
-          : null,
+      hoopCount: toOptionalNumber(form.value.hoopCount),
+      goalCount: toOptionalNumber(form.value.goalCount),
+      pitchCount: toOptionalNumber(form.value.pitchCount),
       isFree: form.value.isFree,
       sportIds: form.value.sportIds,
     };
 
-    await createSportsFacility(payload);
+    const created = await createSportsFacility(payload);
 
-    // Reset the form and report success to the parent component
-    form.value.name = '';
-    form.value.description = '';
-    form.value.surface = '';
-    form.value.hoopCount = '';
-    form.value.sportIds = [];
+    // Upload selected photos sequentially while the facility is still PENDING (owner is permitted)
+    let uploadedCount = 0;
+    const failedUploads = [];
+    if (created?.id && selectedFiles.value.length > 0) {
+      for (const file of selectedFiles.value) {
+        try {
+          await uploadPhoto(created.id, file);
+          uploadedCount++;
+        } catch (uploadErr) {
+          failedUploads.push(`${file.name}: ${uploadErr.message}`);
+        }
+      }
+    }
 
-    emit(
-      'submitted',
-      'Sportplatz eingereicht! Er hat den Status PENDING und erscheint auf der Karte, sobald ein Admin ihn freigibt.'
-    );
+    resetForm();
+
+    let message =
+      'Sportplatz eingereicht! Er hat den Status PENDING und erscheint auf der Karte, sobald ein Admin ihn freigibt.';
+    if (uploadedCount > 0) {
+      message += ` (${uploadedCount} Foto(s) hochgeladen.)`;
+    }
+    if (failedUploads.length > 0) {
+      message += ` Hinweis – fehlgeschlagene Uploads: ${failedUploads.join('; ')}`;
+    }
+
+    emit('submitted', message);
   } catch (err) {
     emit('error', `Speichern fehlgeschlagen: ${err.message}`);
   } finally {
@@ -156,10 +230,20 @@ const submitForm = async () => {
         />
       </label>
 
-      <label>
-        Anzahl Körbe (optional)
-        <input v-model="form.hoopCount" type="number" min="0" class="input" />
-      </label>
+      <div class="counts-row">
+        <label>
+          Körbe
+          <input v-model="form.hoopCount" type="number" min="0" class="input" placeholder="0" />
+        </label>
+        <label>
+          Tore
+          <input v-model="form.goalCount" type="number" min="0" class="input" placeholder="0" />
+        </label>
+        <label>
+          Spielfelder
+          <input v-model="form.pitchCount" type="number" min="0" class="input" placeholder="0" />
+        </label>
+      </div>
 
       <div class="toggle-row">
         <label class="checkbox-label">
@@ -171,6 +255,27 @@ const submitForm = async () => {
           Kostenlos nutzbar
         </label>
       </div>
+
+      <label>
+        Fotos (optional, JPG/PNG/WebP, max. 5 MB pro Bild)
+        <input
+          ref="fileInput"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          class="input file-input"
+          @change="handleFileChange"
+        />
+      </label>
+
+      <p v-if="localError" class="warn-small">{{ localError }}</p>
+
+      <ul v-if="selectedFiles.length > 0" class="file-list">
+        <li v-for="(file, index) in selectedFiles" :key="`${file.name}-${index}`">
+          <span class="file-name">{{ file.name }}</span>
+          <button type="button" class="remove-file-btn" @click="removeFile(index)">✕</button>
+        </li>
+      </ul>
 
       <button type="submit" :disabled="isSubmitting" class="btn btn-success submit-btn">
         {{ isSubmitting ? 'Wird gespeichert...' : 'Sportplatz einreichen' }}
@@ -222,11 +327,23 @@ const submitForm = async () => {
   border-radius: 6px;
   font-size: 0.9rem;
   width: 100%;
+  box-sizing: border-box;
+}
+
+.file-input {
+  padding: 0.3rem;
+  font-size: 0.82rem;
 }
 
 .coord-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.counts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 0.5rem;
 }
 
@@ -271,6 +388,40 @@ const submitForm = async () => {
   border-radius: 5px;
 }
 
+.file-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.file-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: #f1f5f9;
+  padding: 0.3rem 0.5rem;
+  border-radius: 5px;
+  font-size: 0.8rem;
+}
+
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-file-btn {
+  border: none;
+  background: transparent;
+  color: #dc2626;
+  cursor: pointer;
+  font-weight: 700;
+}
+
 .toggle-row {
   display: flex;
   flex-direction: column;
@@ -287,5 +438,10 @@ const submitForm = async () => {
   font-size: 0.88rem;
   background-color: #10b981;
   color: white;
+}
+
+.btn-success:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 </style>

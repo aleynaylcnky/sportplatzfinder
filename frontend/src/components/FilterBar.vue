@@ -5,9 +5,10 @@ defineProps({
   sports: { type: Array, required: true },
   isAuthenticated: { type: Boolean, required: true },
   isFormOpen: { type: Boolean, required: true },
+  isLocating: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['search', 'toggle-form']);
+const emit = defineEmits(['search', 'toggle-form', 'locate']);
 
 // Local filter state
 const name = ref('');
@@ -48,11 +49,7 @@ const resetFilters = () => {
 
       <select v-model="sport" class="input" @change="triggerSearch">
         <option value="">Alle Sportarten</option>
-        <option
-          v-for="s in sports"
-          :key="s.id"
-          :value="s.name"
-        >
+        <option v-for="s in sports" :key="s.id" :value="s.name">
           {{ s.name }}
         </option>
       </select>
@@ -74,6 +71,15 @@ const resetFilters = () => {
 
       <button @click="triggerSearch" class="btn btn-primary">Suchen</button>
       <button @click="resetFilters" class="btn btn-light">Zurücksetzen</button>
+      <button
+        type="button"
+        @click="emit('locate')"
+        :disabled="isLocating"
+        class="btn btn-light"
+        title="Auf meinen aktuellen GPS-Standort zentrieren"
+      >
+        {{ isLocating ? 'Suche Standort...' : '📍 Mein Standort' }}
+      </button>
     </div>
 
     <!-- Button to toggle the submission form -->
@@ -134,6 +140,11 @@ const resetFilters = () => {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.88rem;
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .btn-primary {

@@ -4,15 +4,15 @@ import keycloak from './keycloak';
 import SportsFacilityMap from './components/SportsFacilityMap.vue';
 
 // Reactive authentication state and user info from the Keycloak token
-const isAuthenticated = ref(keycloak.authenticated);
+const isAuthenticated = ref(Boolean(keycloak.authenticated));
 const username = ref(keycloak.tokenParsed?.preferred_username || '');
 const roles = ref(keycloak.realmAccess?.roles || []);
 
 // Redirects to the Keycloak login page
-const login = () => keycloak.login();
+const login = () => keycloak.login({ redirectUri: window.location.href });
 
-// Logs out the user and returns to the home page
-const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
+// Logs out the user and returns to the current origin
+const logout = () => keycloak.logout({ redirectUri: `${window.location.origin}/` });
 </script>
 
 <template>
@@ -42,7 +42,6 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
 </template>
 
 <style scoped>
-/* Full-viewport layout */
 .app-container {
   font-family: system-ui, -apple-system, sans-serif;
   height: 100vh;
@@ -50,7 +49,6 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   flex-direction: column;
 }
 
-/* Navigation bar */
 .navbar {
   display: flex;
   justify-content: space-between;
@@ -71,7 +69,6 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   gap: 1rem;
 }
 
-/* Buttons */
 .btn {
   padding: 0.45rem 1rem;
   border: none;
@@ -90,10 +87,10 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   color: white;
 }
 
-/* Map container */
 .content {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 </style>
