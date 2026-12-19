@@ -2,18 +2,18 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 /**
- * Vite-Konfiguration für das Vue-Frontend.
+ * Vite configuration for the Vue frontend.
  */
 export default defineConfig({
-  // Aktiviert die Unterstützung für Vue Single File Components (.vue-Dateien)
+  // Enables support for Vue Single File Components (.vue files)
   plugins: [vue()],
   server: {
-    // Entwicklungs-Proxy: Fängt alle Requests an /api/... ab und leitet sie an das Backend weiter
+    // Development proxy: intercepts all requests to /api/... and forwards them to the backend
     proxy: {
       '/api': {
-        // Zieladresse des Spring-Boot-Backends (Docker-Container)
+        // Target address of the Spring Boot backend (Docker container)
         target: 'http://localhost:8080',
-        // Passt den Host-Header an das Ziel an; verhindert CORS-Fehler zwischen Port 5173 und Port 8080
+        // Adjusts the Host header to match the target; prevents CORS issues between port 5173 and port 8080
         changeOrigin: true,
       },
     },

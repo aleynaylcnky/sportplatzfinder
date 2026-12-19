@@ -1,30 +1,35 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import keycloak from './keycloak';
-import SportplatzMap from './components/SportplatzMap.vue';
+import SportsFacilityMap from './components/SportsFacilityMap.vue';
 
-// Reaktiver Authentifizierungsstatus und Benutzerdaten aus dem Keycloak-Token
-const isAuthenticated = ref(keycloak.authenticated);
+const isAuthenticated = ref(Boolean(keycloak.authenticated));
 const username = ref(keycloak.tokenParsed?.preferred_username || '');
 const roles = ref(keycloak.realmAccess?.roles || []);
+const isAdmin = computed(() => roles.value.includes('ADMIN'));
+const isAdminOpen = ref(false);
 
-// Leitet zur Keycloak-Login-Seite weiter
-const login = () => keycloak.login();
-
-// Meldet den Benutzer ab und kehrt zur Startseite zurück
-const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
+const login = () => keycloak.login({ redirectUri: window.location.href });
+const logout = () => keycloak.logout({ redirectUri: `${window.location.origin}/` });
 </script>
 
 <template>
   <div class="app-container">
-    <!-- Obere Navigationsleiste mit Titel und Login-/Logout-Steuerung -->
     <header class="navbar">
       <h1>Sportplatzfinder</h1>
       <div class="auth-controls">
+        <button
+          v-if="isAuthenticated && isAdmin"
+          type="button"
+          class="btn btn-admin"
+          @click="isAdminOpen = !isAdminOpen"
+        >
+          {{ isAdminOpen ? 'Admin schließen' : 'Admin' }}
+        </button>
+
         <template v-if="isAuthenticated">
           <span class="user-info">
             Hallo, <strong>{{ username }}</strong>
-            <small v-if="roles.includes('ADMIN')"> (Admin)</small>
           </span>
           <button @click="logout" class="btn btn-secondary">Logout</button>
         </template>
@@ -34,66 +39,71 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
       </div>
     </header>
 
-    <!-- Hauptbereich mit interaktiver Sportplatz-Karte -->
     <main class="content">
-      <SportplatzMap />
+      <SportsFacilityMap
+        :is-admin-open="isAdminOpen"
+        @close-admin="isAdminOpen = false"
+      />
     </main>
   </div>
 </template>
 
 <style scoped>
-/* Gesamtlayout über die volle Bildschirmhöhe */
 .app-container {
   font-family: system-ui, -apple-system, sans-serif;
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
 
-/* Navigationsleiste */
 .navbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.8rem 1.5rem;
-  background-color: #1e293b;
+  padding: 0.75rem 1.25rem;
+  background-color: #0b6e4f;
   color: white;
 }
 
 .navbar h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
 }
 
 .auth-controls {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
-/* Schaltflächen */
 .btn {
-  padding: 0.45rem 1rem;
+  padding: 0.42rem 0.9rem;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
+  font-size: 0.86rem;
 }
 
 .btn-primary {
-  background-color: #10b981;
-  color: white;
+  background-color: #d9f99d;
+  color: #14532d;
 }
 
 .btn-secondary {
-  background-color: #475569;
+  background-color: rgba(255, 255, 255, 0.18);
   color: white;
 }
 
-/* Karten-Container */
+.btn-admin {
+  background-color: #ffffff;
+  color: #0b6e4f;
+}
+
 .content {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 </style>
