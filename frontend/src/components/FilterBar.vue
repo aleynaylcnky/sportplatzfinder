@@ -2,36 +2,36 @@
 import { ref } from 'vue';
 
 defineProps({
-  sportarten: { type: Array, required: true },
+  sports: { type: Array, required: true },
   isAuthenticated: { type: Boolean, required: true },
-  formOffen: { type: Boolean, required: true },
+  isFormOpen: { type: Boolean, required: true },
 });
 
-const emit = defineEmits(['suchen', 'formularUmschalten']);
+const emit = defineEmits(['search', 'toggle-form']);
 
-// Lokale Filterzustände
+// Local filter state
 const name = ref('');
-const sportart = ref('');
-const umkreisAktiv = ref(false);
+const sport = ref('');
+const isRadiusActive = ref(false);
 const radiusKm = ref(5);
 
-// Sendet die aktuellen Filterwerte an die Elternkomponente
-const sucheAusloesen = () => {
-  emit('suchen', {
+// Emits the current filter values to the parent component
+const triggerSearch = () => {
+  emit('search', {
     name: name.value.trim(),
-    sportart: sportart.value,
-    umkreisAktiv: umkreisAktiv.value,
+    sport: sport.value,
+    isRadiusActive: isRadiusActive.value,
     radiusKm: Number(radiusKm.value),
   });
 };
 
-// Setzt alle Filter zurück und lädt alle Plätze neu
-const zuruecksetzen = () => {
+// Resets all filters and reloads all facilities
+const resetFilters = () => {
   name.value = '';
-  sportart.value = '';
-  umkreisAktiv.value = false;
+  sport.value = '';
+  isRadiusActive.value = false;
   radiusKm.value = 5;
-  sucheAusloesen();
+  triggerSearch();
 };
 </script>
 
@@ -43,42 +43,42 @@ const zuruecksetzen = () => {
         type="text"
         placeholder="Nach Name suchen..."
         class="input"
-        @keyup.enter="sucheAusloesen"
+        @keyup.enter="triggerSearch"
       />
 
-      <select v-model="sportart" class="input" @change="sucheAusloesen">
+      <select v-model="sport" class="input" @change="triggerSearch">
         <option value="">Alle Sportarten</option>
         <option
-          v-for="s in sportarten"
+          v-for="s in sports"
           :key="s.id"
-          :value="s.bezeichnung || s.name"
+          :value="s.name"
         >
-          {{ s.bezeichnung || s.name }}
+          {{ s.name }}
         </option>
       </select>
 
       <label class="checkbox-label">
-        <input type="checkbox" v-model="umkreisAktiv" @change="sucheAusloesen" />
+        <input type="checkbox" v-model="isRadiusActive" @change="triggerSearch" />
         Umkreis (Kartenmitte):
       </label>
       <input
-        v-if="umkreisAktiv"
+        v-if="isRadiusActive"
         v-model.number="radiusKm"
         type="number"
         min="1"
         max="100"
         class="input radius-input"
-        @change="sucheAusloesen"
+        @change="triggerSearch"
       />
-      <span v-if="umkreisAktiv" class="unit">km</span>
+      <span v-if="isRadiusActive" class="unit">km</span>
 
-      <button @click="sucheAusloesen" class="btn btn-primary">Suchen</button>
-      <button @click="zuruecksetzen" class="btn btn-light">Zurücksetzen</button>
+      <button @click="triggerSearch" class="btn btn-primary">Suchen</button>
+      <button @click="resetFilters" class="btn btn-light">Zurücksetzen</button>
     </div>
 
-    <!-- Button zum Ein- und Ausblenden des Eingabeformulars -->
-    <button v-if="isAuthenticated" @click="$emit('formularUmschalten')" class="btn btn-success">
-      {{ formOffen ? 'Abbrechen' : '+ Sportplatz eintragen' }}
+    <!-- Button to toggle the submission form -->
+    <button v-if="isAuthenticated" @click="emit('toggle-form')" class="btn btn-success">
+      {{ isFormOpen ? 'Abbrechen' : '+ Sportplatz eintragen' }}
     </button>
   </div>
 </template>

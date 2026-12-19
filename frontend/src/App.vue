@@ -1,23 +1,23 @@
 <script setup>
 import { ref } from 'vue';
 import keycloak from './keycloak';
-import SportplatzMap from './components/SportplatzMap.vue';
+import SportsFacilityMap from './components/SportsFacilityMap.vue';
 
-// Reaktiver Authentifizierungsstatus und Benutzerdaten aus dem Keycloak-Token
+// Reactive authentication state and user info from the Keycloak token
 const isAuthenticated = ref(keycloak.authenticated);
 const username = ref(keycloak.tokenParsed?.preferred_username || '');
 const roles = ref(keycloak.realmAccess?.roles || []);
 
-// Leitet zur Keycloak-Login-Seite weiter
+// Redirects to the Keycloak login page
 const login = () => keycloak.login();
 
-// Meldet den Benutzer ab und kehrt zur Startseite zurück
+// Logs out the user and returns to the home page
 const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
 </script>
 
 <template>
   <div class="app-container">
-    <!-- Obere Navigationsleiste mit Titel und Login-/Logout-Steuerung -->
+    <!-- Top navigation bar with title and login/logout controls -->
     <header class="navbar">
       <h1>Sportplatzfinder</h1>
       <div class="auth-controls">
@@ -34,15 +34,15 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
       </div>
     </header>
 
-    <!-- Hauptbereich mit interaktiver Sportplatz-Karte -->
+    <!-- Main area with interactive sports facility map -->
     <main class="content">
-      <SportplatzMap />
+      <SportsFacilityMap />
     </main>
   </div>
 </template>
 
 <style scoped>
-/* Gesamtlayout über die volle Bildschirmhöhe */
+/* Full-viewport layout */
 .app-container {
   font-family: system-ui, -apple-system, sans-serif;
   height: 100vh;
@@ -50,7 +50,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   flex-direction: column;
 }
 
-/* Navigationsleiste */
+/* Navigation bar */
 .navbar {
   display: flex;
   justify-content: space-between;
@@ -71,7 +71,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   gap: 1rem;
 }
 
-/* Schaltflächen */
+/* Buttons */
 .btn {
   padding: 0.45rem 1rem;
   border: none;
@@ -90,7 +90,7 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
   color: white;
 }
 
-/* Karten-Container */
+/* Map container */
 .content {
   flex: 1;
   display: flex;
