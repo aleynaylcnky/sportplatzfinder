@@ -9,6 +9,8 @@ import keycloak from '../keycloak';
 import { fetchSports, fetchSportsFacilities } from '../services/sportsFacilityApi';
 import FilterBar from './FilterBar.vue';
 import SportsFacilityForm from './SportsFacilityForm.vue';
+import SportsFacilityDetailSheet from './SportsFacilityDetailSheet.vue';
+import AdminPanel from './AdminPanel.vue';
 
 // Register default Leaflet marker icons for the Vite bundler
 delete L.Icon.Default.prototype._getIconUrl;
@@ -18,6 +20,12 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
+const props = defineProps({
+  isAdminOpen: { type: Boolean, default: false },
+});
+
+const emit = defineEmits(['close-admin']);
+
 // UI and application state
 const mapContainer = ref(null);
 const availableSports = ref([]);
@@ -26,6 +34,7 @@ const errorMessage = ref('');
 const successMessage = ref('');
 const isFormOpen = ref(false);
 const isLocating = ref(false);
+const selectedFacility = ref(null);
 const selectedCoordinates = ref({ latitude: 48.7426, longitude: 9.3201 });
 
 // Non-reactive Leaflet instances
@@ -34,15 +43,6 @@ let markerLayer = null;
 let radiusCircle = null;
 let previewMarker = null;
 let userLocationMarker = null;
-
-/** Escapes dynamic text before embedding it inside Leaflet HTML popups. */
-const escapeHtml = (value) =>
-  String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 
 /**
  * Loads sports facilities via the API service and updates markers as well as the search radius.
@@ -57,7 +57,6 @@ const refreshFacilities = async (filter = {}) => {
       sport: filter.sport || '',
     };
 
-    // Radius search uses the current map center (convert km -> meters)
     if (filter.isRadiusActive && map) {
       const center = map.getCenter();
       const radiusMeters = filter.radiusKm * 1000;
@@ -107,8 +106,8 @@ const locateUser = () => {
         } else {
           userLocationMarker = L.circleMarker([lat, lng], {
             radius: 8,
-            color: '#1d4ed8',
-            fillColor: '#3b82f6',
+            color: '#0b6e4f',
+            fillColor: '#10b981',
             fillOpacity: 0.9,
             weight: 2,
           })
@@ -124,74 +123,63 @@ const locateUser = () => {
     },
     (geoError) => {
       isLocating.value = false;
-      if (geoError.code === geoError.PERMISSION_DENIED) {
-        errorMessage.value = 'Standortzugriff wurde verweigert.';
-      } else {
-        errorMessage.value = 'Standort konnte nicht ermittelt werden.';
-      }
+      errorMessage.value =
+        geoError.code === geoError.PERMISSION_DENIED
+          ? 'Standortzugriff wurde verweigert.'
+          : 'Standort konnte nicht ermittelt werden.';
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
 };
 
-/**
- * Draws or updates the blue search radius circle on the map.
- */
 const drawRadius = (center, radiusMeters) => {
   if (radiusCircle) radiusCircle.remove();
   radiusCircle = L.circle(center, {
     radius: radiusMeters,
-    color: '#2563eb',
-    fillColor: '#3b82f6',
+    color: '#0b6e4f',
+    fillColor: '#10b981',
     fillOpacity: 0.1,
     weight: 2,
   }).addTo(map);
 };
 
 /**
- * Refreshes all sports facility markers and their info popups on the map.
+ * Refreshes all markers; clicking a marker opens the Figma-style detail sheet.
  */
 const updateMarkers = (facilities) => {
   if (!markerLayer) return;
   markerLayer.clearLayers();
 
   facilities.forEach((facility) => {
-    const sportsText = facility.sports?.length
-      ? facility.sports.map(escapeHtml).join(', ')
-      : 'Keine Angabe';
-    const popupHtml = `
-      <div style="min-width: 190px;">
-        <h3 style="margin: 0 0 6px 0; font-size: 1rem;">${escapeHtml(facility.name)}</h3>
-        <p style="margin: 0 0 6px 0; color: #334155;"><strong>Sportarten:</strong> ${sportsText}</p>
-        ${facility.description ? `<p style="margin: 0 0 6px 0;">${escapeHtml(facility.description)}</p>` : ''}
-        <ul style="margin: 0; padding-left: 16px; font-size: 0.85rem; color: #475569;">
-          ${facility.surface ? `<li>Untergrund: ${escapeHtml(facility.surface)}</li>` : ''}
-          ${facility.lighting !== null ? `<li>Beleuchtung: ${facility.lighting ? 'Ja' : 'Nein'}</li>` : ''}
-          ${facility.hoopCount !== null ? `<li>Körbe: ${escapeHtml(facility.hoopCount)}</li>` : ''}
-          ${facility.goalCount !== null ? `<li>Tore: ${escapeHtml(facility.goalCount)}</li>` : ''}
-          ${facility.pitchCount !== null ? `<li>Spielfelder: ${escapeHtml(facility.pitchCount)}</li>` : ''}
-          ${facility.isFree !== null ? `<li>Kostenlos: ${facility.isFree ? 'Ja' : 'Nein'}</li>` : ''}
-        </ul>
-      </div>
-    `;
+    const marker = L.marker([facility.latitude, facility.longitude])
+      .bindTooltip(facility.name, { direction: 'top', offset: [0, -28] });
 
-    L.marker([facility.latitude, facility.longitude])
-      .bindPopup(popupHtml)
-      .addTo(markerLayer);
+    marker.on('click', () => {
+      isFormOpen.value = false;
+      removePreviewMarker();
+      emit('close-admin');
+      selectedFacility.value = facility;
+      if (map) {
+        map.panTo([facility.latitude, facility.longitude]);
+      }
+    });
+
+    marker.addTo(markerLayer);
   });
 };
 
-/**
- * Toggles the submission form and manages the green preview marker.
- */
 const toggleForm = () => {
   isFormOpen.value = !isFormOpen.value;
   errorMessage.value = '';
   successMessage.value = '';
 
-  if (isFormOpen.value && map) {
-    const center = map.getCenter();
-    setPreviewMarker(Number(center.lat.toFixed(6)), Number(center.lng.toFixed(6)));
+  if (isFormOpen.value) {
+    selectedFacility.value = null;
+    emit('close-admin');
+    if (map) {
+      const center = map.getCenter();
+      setPreviewMarker(Number(center.lat.toFixed(6)), Number(center.lng.toFixed(6)));
+    }
   } else {
     removePreviewMarker();
   }
@@ -223,7 +211,6 @@ const removePreviewMarker = () => {
   }
 };
 
-// Handles successful submission from the child form
 const handleFormSubmitted = (message) => {
   errorMessage.value = '';
   successMessage.value = message;
@@ -231,9 +218,6 @@ const handleFormSubmitted = (message) => {
   removePreviewMarker();
 };
 
-/**
- * Initializes the Leaflet map centered on Esslingen and loads initial data.
- */
 onMounted(async () => {
   map = L.map(mapContainer.value).setView([48.7426, 9.3201], 13);
 
@@ -290,6 +274,20 @@ onMounted(async () => {
         @submitted="handleFormSubmitted"
         @error="(msg) => (errorMessage = msg)"
       />
+
+      <SportsFacilityDetailSheet
+        v-else-if="selectedFacility && !props.isAdminOpen"
+        :facility="selectedFacility"
+        :is-authenticated="Boolean(keycloak.authenticated)"
+        @close="selectedFacility = null"
+        @error="(msg) => (errorMessage = msg)"
+      />
+
+      <AdminPanel
+        v-else-if="props.isAdminOpen"
+        @close="emit('close-admin')"
+        @changed="refreshFacilities"
+      />
     </div>
   </div>
 </template>
@@ -300,6 +298,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
 }
 
 .status-bar {
@@ -319,7 +318,7 @@ onMounted(async () => {
 }
 
 .success-text {
-  color: #059669;
+  color: #0b6e4f;
   font-weight: 600;
 }
 
@@ -328,10 +327,11 @@ onMounted(async () => {
   display: flex;
   position: relative;
   overflow: hidden;
+  min-height: 0;
 }
 
 .map-container {
   flex: 1;
-  min-height: 450px;
+  min-height: 360px;
 }
 </style>
