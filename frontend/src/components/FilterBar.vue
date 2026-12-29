@@ -25,6 +25,12 @@ const triggerSearch = () => {
   });
 };
 
+// Sportart per Pill auswählen
+const selectSportType = (selected) => {
+  sportType.value = selected;
+  triggerSearch();
+};
+
 // Setzt alle Filter zurück und lädt alle Plätze neu
 const reset = () => {
   name.value = '';
@@ -36,118 +42,218 @@ const reset = () => {
 </script>
 
 <template>
-  <div class="toolbar">
-    <div class="filters">
-      <input
-        v-model="name"
-        type="text"
-        placeholder="Nach Name suchen..."
-        class="input"
-        @keyup.enter="triggerSearch"
-      />
-
-      <select v-model="sportType" class="input" @change="triggerSearch">
-        <option value="">Alle Sportarten</option>
-        <option
-          v-for="s in sportTypes"
-          :key="s.id"
-          :value="s.name"
+  <div class="filter-bar">
+    <!-- Suchfeld im Mint-Stil -->
+    <div class="search-row">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          v-model="name"
+          type="text"
+          placeholder="Sportplatz oder Adresse suchen"
+          class="search-input"
+          @keyup.enter="triggerSearch"
+        />
+        <button
+          v-if="name"
+          type="button"
+          class="clear-btn"
+          @click="reset"
+          aria-label="Suche zurücksetzen"
         >
-          {{ s.name }}
-        </option>
-      </select>
+          ×
+        </button>
+      </div>
 
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="radiusActive" @change="triggerSearch" />
-        Umkreis (Kartenmitte):
-      </label>
-      <input
-        v-if="radiusActive"
-        v-model.number="radiusKm"
-        type="number"
-        min="1"
-        max="100"
-        class="input radius-input"
-        @change="triggerSearch"
-      />
-      <span v-if="radiusActive" class="unit">km</span>
-
-      <button @click="triggerSearch" class="btn btn-primary">Suchen</button>
-      <button @click="reset" class="btn btn-light">Zurücksetzen</button>
+      <!-- Button zum Eintragen eines neuen Sportplatzes -->
+      <button
+        v-if="isAuthenticated"
+        @click="$emit('toggleForm')"
+        class="btn-add"
+        :class="{ 'is-cancel': formOpen }"
+      >
+        {{ formOpen ? 'Abbrechen' : '+ Platz' }}
+      </button>
     </div>
 
-    <!-- Button zum Ein- und Ausblenden des Eingabeformulars -->
-    <button v-if="isAuthenticated" @click="$emit('toggleForm')" class="btn btn-success">
-      {{ formOpen ? 'Abbrechen' : '+ Sportplatz eintragen' }}
-    </button>
+    <!-- Horizontal scrollbare Filter-Pills -->
+    <div class="pills-row">
+      <button
+        type="button"
+        class="pill"
+        :class="{ active: sportType === '' }"
+        @click="selectSportType('')"
+      >
+        Alle
+      </button>
+
+      <button
+        v-for="s in sportTypes"
+        :key="s.id"
+        type="button"
+        class="pill"
+        :class="{ active: sportType === s.name }"
+        @click="selectSportType(s.name)"
+      >
+        {{ s.name }}
+      </button>
+
+      <!-- Kompaktes Umkreis-Toggle -->
+      <label class="pill radius-pill" :class="{ active: radiusActive }">
+        <input
+          type="checkbox"
+          v-model="radiusActive"
+          @change="triggerSearch"
+          hidden
+        />
+        <span>Umkreis</span>
+        <span v-if="radiusActive" class="radius-controls" @click.stop>
+          <input
+            v-model.number="radiusKm"
+            type="number"
+            min="1"
+            max="100"
+            class="radius-number"
+            @change="triggerSearch"
+          />
+          km
+        </span>
+      </label>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.toolbar {
+.filter-bar {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 1.5rem;
-  background-color: #f8fafc;
-  border-bottom: 1px solid #cbd5e1;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.4rem 1.15rem 0.75rem;
+  background-color: var(--surface-white, #ffffff);
+  border-bottom: 1px solid var(--border-soft, #e2ebe6);
 }
 
-.filters {
+.search-row {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.search-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background-color: var(--surface-mint, #eef5f1);
+  border-radius: 14px;
+  padding: 0.65rem 0.9rem;
+}
+
+.search-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--brand-green, #0e6f4e);
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 0.95rem;
+  color: var(--text-dark, #18221e);
+  outline: none;
+}
+
+.search-input::placeholder {
+  color: var(--text-muted, #5f6f68);
+}
+
+.clear-btn {
+  border: none;
+  background: none;
+  color: var(--text-muted, #5f6f68);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.2rem;
+}
+
+.btn-add {
+  padding: 0.62rem 0.95rem;
+  border: none;
+  border-radius: 14px;
+  background-color: var(--brand-green, #0e6f4e);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-add.is-cancel {
+  background-color: var(--brand-dark, #14241e);
+}
+
+/* Filter-Pills */
+.pills-row {
+  display: flex;
   align-items: center;
   gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.1rem;
 }
 
-.input {
-  padding: 0.4rem 0.65rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.9rem;
+.pills-row::-webkit-scrollbar {
+  display: none;
 }
 
-.radius-input {
-  width: 65px;
-}
-
-.unit {
-  font-size: 0.85rem;
-  color: #475569;
-}
-
-.checkbox-label {
-  display: flex;
+.pill {
+  display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.9rem;
-  color: #1e293b;
-  cursor: pointer;
-}
-
-.btn {
-  padding: 0.42rem 0.85rem;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
+  padding: 0.48rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft, #e2ebe6);
+  background-color: var(--surface-white, #ffffff);
+  color: var(--text-dark, #18221e);
+  font-size: 0.84rem;
   font-weight: 600;
-  font-size: 0.88rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.btn-primary {
-  background-color: #2563eb;
-  color: white;
+.pill.active {
+  background-color: var(--brand-green, #0e6f4e);
+  border-color: var(--brand-green, #0e6f4e);
+  color: #ffffff;
 }
 
-.btn-light {
-  background-color: #e2e8f0;
-  color: #1e293b;
+.radius-pill {
+  user-select: none;
 }
 
-.btn-success {
-  background-color: #10b981;
-  color: white;
+.radius-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.2rem;
+}
+
+.radius-number {
+  width: 42px;
+  border: none;
+  border-radius: 999px;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--brand-dark, #14241e);
+  background-color: #ffffff;
 }
 </style>

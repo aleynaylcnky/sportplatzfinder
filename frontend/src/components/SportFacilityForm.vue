@@ -9,7 +9,7 @@ const props = defineProps({
   longitude: { type: Number, required: true },
 });
 
-const emit = defineEmits(['submitted', 'error', 'coordinatesChanged']);
+const emit = defineEmits(['submitted', 'error', 'coordinatesChanged', 'close']);
 
 const sending = ref(false);
 const form = ref({
@@ -39,6 +39,16 @@ const updateCoordinates = () => {
     latitude: Number(form.value.latitude),
     longitude: Number(form.value.longitude),
   });
+};
+
+// Schaltet eine Sportart per Chip an oder aus
+const toggleSportType = (id) => {
+  const idx = form.value.sportTypeIds.indexOf(id);
+  if (idx === -1) {
+    form.value.sportTypeIds.push(id);
+  } else {
+    form.value.sportTypeIds.splice(idx, 1);
+  }
 };
 
 // Validiert das Formular und sendet den neuen Sportplatz ans Backend
@@ -92,24 +102,52 @@ const submit = async () => {
 </script>
 
 <template>
-  <aside class="side-panel">
-    <h2>Neuen Sportplatz eintragen</h2>
-    <p class="hint">Tipp: Klicke einfach auf die Karte, um den Standort zu setzen.</p>
+  <aside class="sheet-panel">
+    <div class="sheet-header">
+      <div>
+        <span class="kicker">NEUER EINTRAG</span>
+        <h2>Sportplatz eintragen</h2>
+      </div>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="Formular schließen"
+        @click="emit('close')"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="hint-box">
+      Tipp: Klicke auf die Karte, um den Standort zu setzen.
+    </div>
 
     <form @submit.prevent="submit" class="form-grid">
-      <label>
-        Name *
-        <input v-model="form.name" type="text" required maxlength="150" class="input" />
+      <label class="field">
+        <span>Name *</span>
+        <input
+          v-model="form.name"
+          type="text"
+          required
+          maxlength="150"
+          placeholder="z. B. Streetball Weil"
+          class="input"
+        />
       </label>
 
-      <label>
-        Beschreibung
-        <textarea v-model="form.description" rows="2" class="input"></textarea>
+      <label class="field">
+        <span>Beschreibung</span>
+        <textarea
+          v-model="form.description"
+          rows="2"
+          placeholder="Kurzer Eindruck, Zugang, Besonderheiten..."
+          class="input"
+        ></textarea>
       </label>
 
       <div class="coord-row">
-        <label>
-          Breitengrad *
+        <label class="field">
+          <span>Breitengrad *</span>
           <input
             v-model.number="form.latitude"
             type="number"
@@ -119,8 +157,8 @@ const submit = async () => {
             @input="updateCoordinates"
           />
         </label>
-        <label>
-          Längengrad *
+        <label class="field">
+          <span>Längengrad *</span>
           <input
             v-model.number="form.longitude"
             type="number"
@@ -132,47 +170,64 @@ const submit = async () => {
         </label>
       </div>
 
-      <div class="sport-types-box">
-        <span class="field-title">Sportarten *</span>
+      <div class="field">
+        <span>Sportarten *</span>
         <p v-if="sportTypes.length === 0" class="warn-small">
           Hinweis: In der Datenbank sind noch keine Sportarten hinterlegt.
         </p>
-        <div v-else class="sport-types-list">
-          <label v-for="s in sportTypes" :key="s.id" class="checkbox-label">
-            <input type="checkbox" :value="s.id" v-model="form.sportTypeIds" />
+        <div v-else class="chip-grid">
+          <button
+            v-for="s in sportTypes"
+            :key="s.id"
+            type="button"
+            class="sport-chip"
+            :class="{ active: form.sportTypeIds.includes(s.id) }"
+            @click="toggleSportType(s.id)"
+          >
             {{ s.name }}
-          </label>
+          </button>
         </div>
       </div>
 
-      <label>
-        Untergrund
-        <input
-          v-model="form.surface"
-          type="text"
-          placeholder="z. B. Tartan, Rasen, Asphalt"
-          maxlength="100"
-          class="input"
-        />
-      </label>
-
-      <label>
-        Anzahl Körbe (optional)
-        <input v-model="form.numberOfHoops" type="number" min="0" class="input" />
-      </label>
-
-      <div class="toggle-row">
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="form.lighting" />
-          Beleuchtung vorhanden
+      <div class="coord-row">
+        <label class="field">
+          <span>Untergrund</span>
+          <input
+            v-model="form.surface"
+            type="text"
+            placeholder="z. B. Tartan, Rasen"
+            maxlength="100"
+            class="input"
+          />
         </label>
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="form.freeOfCharge" />
-          Kostenlos nutzbar
+
+        <label class="field">
+          <span>Körbe (optional)</span>
+          <input
+            v-model="form.numberOfHoops"
+            type="number"
+            min="0"
+            placeholder="z. B. 2"
+            class="input"
+          />
         </label>
       </div>
 
-      <button type="submit" :disabled="sending" class="btn btn-success submit-btn">
+      <div class="toggle-cards">
+        <label class="toggle-card" :class="{ active: form.lighting }">
+          <input type="checkbox" v-model="form.lighting" hidden />
+          <span class="toggle-title">Beleuchtung</span>
+          <span class="toggle-state">{{ form.lighting ? 'Vorhanden' : 'Keine' }}</span>
+        </label>
+
+        <label class="toggle-card" :class="{ active: form.freeOfCharge }">
+          <input type="checkbox" v-model="form.freeOfCharge" hidden />
+          <span class="toggle-title">Kostenlos</span>
+          <span class="toggle-state">{{ form.freeOfCharge ? 'Frei nutzbar' : 'Gebührenpflichtig' }}</span>
+        </label>
+      </div>
+
+      <button type="submit" :disabled="sending" class="submit-btn">
         {{ sending ? 'Wird gespeichert...' : 'Sportplatz einreichen' }}
       </button>
     </form>
@@ -180,112 +235,192 @@ const submit = async () => {
 </template>
 
 <style scoped>
-.side-panel {
-  width: 360px;
+.sheet-panel {
+  width: 390px;
   max-width: 100%;
-  background-color: #ffffff;
-  border-left: 1px solid #cbd5e1;
-  padding: 1.25rem;
+  height: 100%;
+  background-color: var(--surface-white, #ffffff);
+  border-left: 1px solid var(--border-soft, #e2ebe6);
+  padding: 1.15rem 1.2rem 1.5rem;
   overflow-y: auto;
+  z-index: 600;
+  box-shadow: -8px 0 24px rgba(20, 36, 30, 0.08);
 }
 
-.side-panel h2 {
-  margin: 0 0 0.25rem 0;
-  font-size: 1.15rem;
-  color: #0f172a;
+.sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
-.hint {
-  margin: 0 0 1rem 0;
+.kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--brand-green, #0e6f4e);
+}
+
+.sheet-header h2 {
+  margin: 0.1rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-dark, #18221e);
+}
+
+.close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft, #e2ebe6);
+  background-color: var(--surface-mint, #eef5f1);
+  color: var(--text-dark, #18221e);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.hint-box {
+  background-color: var(--surface-mint, #eef5f1);
+  color: var(--brand-green, #0e6f4e);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
   font-size: 0.82rem;
-  color: #475569;
+  font-weight: 600;
+  margin-bottom: 1rem;
 }
 
 .form-grid {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
-.form-grid label {
+.field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #334155;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-dark, #18221e);
 }
 
 .input {
-  padding: 0.4rem 0.65rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  padding: 0.62rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background-color: var(--surface-mint, #eef5f1);
   font-size: 0.9rem;
+  color: var(--text-dark, #18221e);
   width: 100%;
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--brand-green, #0e6f4e);
+  background-color: #ffffff;
 }
 
 .coord-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
-.sport-types-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.field-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #334155;
-}
-
-.sport-types-list {
+.chip-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
-  padding: 0.5rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  gap: 0.45rem;
 }
 
-.checkbox-label {
-  display: flex;
-  flex-direction: row !important;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  font-weight: 400 !important;
-  color: #1e293b;
+.sport-chip {
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft, #e2ebe6);
+  background-color: var(--surface-white, #ffffff);
+  color: var(--text-dark, #18221e);
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sport-chip.active {
+  background-color: var(--brand-green, #0e6f4e);
+  border-color: var(--brand-green, #0e6f4e);
+  color: #ffffff;
 }
 
 .warn-small {
   margin: 0;
   font-size: 0.8rem;
-  color: #b45309;
+  color: #92400e;
   background-color: #fef3c7;
-  padding: 0.45rem;
-  border-radius: 5px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
 }
 
-.toggle-row {
+.toggle-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.toggle-card {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.15rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-soft, #e2ebe6);
+  background-color: #f8fbf9;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.btn-success {
-  padding: 0.6rem;
-  margin-top: 0.4rem;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
+.toggle-card.active {
+  background-color: var(--surface-mint, #eef5f1);
+  border-color: var(--brand-green, #0e6f4e);
+}
+
+.toggle-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-dark, #18221e);
+}
+
+.toggle-state {
+  font-size: 0.75rem;
+  color: var(--brand-green, #0e6f4e);
   font-weight: 600;
-  font-size: 0.88rem;
-  background-color: #10b981;
-  color: white;
+}
+
+.submit-btn {
+  margin-top: 0.35rem;
+  padding: 0.85rem 1.1rem;
+  border: none;
+  border-radius: 14px;
+  background-color: var(--brand-green, #0e6f4e);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .sheet-panel {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border-left: none;
+    border-radius: 20px 20px 0 0;
+  }
 }
 </style>

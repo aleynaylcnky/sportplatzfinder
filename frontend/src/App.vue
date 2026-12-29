@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import keycloak from './keycloak';
 import SportFacilityMap from './components/SportFacilityMap.vue';
 
@@ -7,6 +7,14 @@ import SportFacilityMap from './components/SportFacilityMap.vue';
 const isAuthenticated = ref(keycloak.authenticated);
 const username = ref(keycloak.tokenParsed?.preferred_username || '');
 const roles = ref(keycloak.realmAccess?.roles || []);
+
+// Initialen für den runden Lime-Avatar (z. B. "AY" oder erste 2 Buchstaben)
+const userInitials = computed(() => {
+  if (!username.value) return 'AY';
+  return username.value.slice(0, 2).toUpperCase();
+});
+
+const activeTab = ref('discover');
 
 // Leitet zur Keycloak-Login-Seite weiter
 const login = () => keycloak.login();
@@ -16,84 +24,225 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
 </script>
 
 <template>
-  <div class="app-container">
-    <!-- Obere Navigationsleiste mit Titel und Login-/Logout-Steuerung -->
-    <header class="navbar">
-      <h1>Sportplatzfinder</h1>
+  <div class="app-shell">
+    <!-- Heller App-Header im Mockup-Stil -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="kicker">RAUS. SPIELEN.</span>
+        <h1 class="location-title">Esslingen-West</h1>
+      </div>
+
       <div class="auth-controls">
         <template v-if="isAuthenticated">
-          <span class="user-info">
-            Hallo, <strong>{{ username }}</strong>
-            <small v-if="roles.includes('ADMIN')"> (Admin)</small>
-          </span>
-          <button @click="logout" class="btn btn-secondary">Logout</button>
+          <div class="avatar-badge" :title="`${username}${roles.includes('ADMIN') ? ' (Admin)' : ''}`">
+            {{ userInitials }}
+          </div>
+          <button @click="logout" class="btn-ghost">Logout</button>
         </template>
         <template v-else>
-          <button @click="login" class="btn btn-primary">Login</button>
+          <button @click="login" class="btn-login">Login</button>
         </template>
       </div>
     </header>
 
-    <!-- Hauptbereich mit interaktiver Sportplatz-Karte -->
+    <!-- Hauptbereich mit interaktiver Sportplatz-Karte / Liste -->
     <main class="content">
       <SportFacilityMap />
     </main>
+
+    <!-- Feste Bottom-Navigation -->
+    <nav class="bottom-nav" aria-label="Hauptnavigation">
+      <button
+        class="nav-item"
+        :class="{ active: activeTab === 'discover' }"
+        @click="activeTab = 'discover'"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+          <line x1="9" y1="3" x2="9" y2="18" />
+          <line x1="15" y1="6" x2="15" y2="21" />
+        </svg>
+        <span>Entdecken</span>
+      </button>
+
+      <button
+        class="nav-item"
+        :class="{ active: activeTab === 'favorites' }"
+        @click="activeTab = 'favorites'"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+        <span>Merkliste</span>
+      </button>
+
+      <button
+        class="nav-item"
+        :class="{ active: activeTab === 'profile' }"
+        @click="isAuthenticated ? (activeTab = 'profile') : login()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>Profil</span>
+      </button>
+    </nav>
   </div>
 </template>
 
-<style scoped>
-/* Gesamtlayout über die volle Bildschirmhöhe */
-.app-container {
-  font-family: system-ui, -apple-system, sans-serif;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
+<style>
+/* Globale Design-Tokens für die gesamte App */
+:root {
+  --brand-green: #0e6f4e;
+  --brand-green-dark: #095239;
+  --brand-dark: #14241e;
+  --accent-lime: #ddf27a;
+  --surface-mint: #eef5f1;
+  --surface-white: #ffffff;
+  --border-soft: #e2ebe6;
+  --text-dark: #18221e;
+  --text-muted: #5f6f68;
+  --shadow-card: 0 8px 24px rgba(20, 36, 30, 0.08);
+  --shadow-pill: 0 4px 12px rgba(20, 36, 30, 0.08);
 }
 
-/* Navigationsleiste */
-.navbar {
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--surface-white);
+  color: var(--text-dark);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+</style>
+
+<style scoped>
+.app-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface-white);
+}
+
+/* Header */
+.app-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.8rem 1.5rem;
-  background-color: #1e293b;
-  color: white;
+  padding: 0.9rem 1.15rem 0.5rem;
+  background-color: var(--surface-white);
+  z-index: 20;
 }
 
-.navbar h1 {
+.header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--brand-green);
+  text-transform: uppercase;
+}
+
+.location-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-dark);
 }
 
 .auth-controls {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.6rem;
 }
 
-/* Schaltflächen */
-.btn {
+.avatar-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background-color: var(--accent-lime);
+  color: var(--brand-dark);
+  font-size: 0.85rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(20, 36, 30, 0.06);
+}
+
+.btn-login {
   padding: 0.45rem 1rem;
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
+  background-color: var(--brand-green);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
   cursor: pointer;
+}
+
+.btn-ghost {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background-color: var(--surface-white);
+  color: var(--text-muted);
   font-weight: 600;
+  font-size: 0.78rem;
+  cursor: pointer;
 }
 
-.btn-primary {
-  background-color: #10b981;
-  color: white;
-}
-
-.btn-secondary {
-  background-color: #475569;
-  color: white;
-}
-
-/* Karten-Container */
+/* Hauptbereich */
 .content {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+/* Bottom-Navigation */
+.bottom-nav {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 0.5rem 0.5rem calc(0.55rem + env(safe-area-inset-bottom));
+  background-color: var(--surface-white);
+  border-top: 1px solid var(--border-soft);
+  z-index: 30;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.22rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.2rem 1rem;
+  transition: color 0.15s ease;
+}
+
+.nav-item svg {
+  width: 22px;
+  height: 22px;
+}
+
+.nav-item.active {
+  color: var(--brand-green);
+  font-weight: 700;
 }
 </style>
