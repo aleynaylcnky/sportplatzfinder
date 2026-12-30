@@ -2,19 +2,34 @@
 import { ref, computed } from 'vue';
 import keycloak from './keycloak';
 import SportFacilityMap from './components/SportFacilityMap.vue';
+import ProfileView from './components/ProfileView.vue';
 
 // Reaktiver Authentifizierungsstatus und Benutzerdaten aus dem Keycloak-Token
 const isAuthenticated = ref(keycloak.authenticated);
-const username = ref(keycloak.tokenParsed?.preferred_username || '');
+const username = ref(keycloak.tokenParsed?.name || keycloak.tokenParsed?.preferred_username || '');
 const roles = ref(keycloak.realmAccess?.roles || []);
 
-// Initialen für den runden Lime-Avatar (z. B. "AY" oder erste 2 Buchstaben)
+// Initialen für den runden Lime-Avatar
 const userInitials = computed(() => {
   if (!username.value) return 'AY';
+  const parts = username.value.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return username.value.slice(0, 2).toUpperCase();
 });
 
+// Dynamischer Standort im Header
+const currentLocation = ref('Standort wählen');
+const updateLocation = (newLocation) => {
+  if (newLocation) currentLocation.value = newLocation;
+};
+
 const activeTab = ref('discover');
+
+const headerTitle = computed(() => {
+  if (activeTab.value === 'profile') return 'Mein Profil';
+  if (activeTab.value === 'favorites') return 'Merkliste';
+  return currentLocation.value;
+});
 
 // Leitet zur Keycloak-Login-Seite weiter
 const login = () => keycloak.login();
@@ -29,12 +44,16 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
     <header class="app-header">
       <div class="header-left">
         <span class="kicker">RAUS. SPIELEN.</span>
-        <h1 class="location-title">Esslingen-West</h1>
+        <h1 class="location-title">{{ headerTitle }}</h1>
       </div>
 
-      <div class="auth-controls">
+      <div class="auth-controls" v-if="activeTab !== 'profile'">
         <template v-if="isAuthenticated">
-          <div class="avatar-badge" :title="`${username}${roles.includes('ADMIN') ? ' (Admin)' : ''}`">
+          <div
+            class="avatar-badge"
+            :title="`${username}${roles.includes('ADMIN') ? ' (Admin)' : ''}`"
+            @click="activeTab = 'profile'"
+          >
             {{ userInitials }}
           </div>
           <button @click="logout" class="btn-ghost">Logout</button>
@@ -45,9 +64,25 @@ const logout = () => keycloak.logout({ redirectUri: 'http://localhost:5173/' });
       </div>
     </header>
 
-    <!-- Hauptbereich mit interaktiver Sportplatz-Karte / Liste -->
+    <!-- Hauptbereich -->
     <main class="content">
-      <SportFacilityMap />
+      <SportFacilityMap
+        v-show="activeTab === 'discover'"
+        @location-changed="updateLocation"
+      />
+
+      <ProfileView
+        v-if="activeTab === 'profile'"
+        :username="username"
+        :initials="userInitials"
+        :location="currentLocation"
+        :roles="roles"
+        @logout="logout"
+      />
+
+      <div v-if="activeTab === 'favorites'" class="placeholder-tab">
+        <p>Deine gespeicherten Sportplätze erscheinen hier.</p>
+      </div>
     </main>
 
     <!-- Feste Bottom-Navigation -->
@@ -177,6 +212,7 @@ body {
   align-items: center;
   justify-content: center;
   box-shadow: 0 2px 6px rgba(20, 36, 30, 0.06);
+  cursor: pointer;
 }
 
 .btn-login {
@@ -208,6 +244,16 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.placeholder-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  padding: 2rem;
 }
 
 /* Bottom-Navigation */
