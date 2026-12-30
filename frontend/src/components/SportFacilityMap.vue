@@ -2,19 +2,25 @@
 import { onMounted, ref } from 'vue';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import keycloak from '../keycloak';
 import { loadSportTypes, loadSportFacilities } from '../services/sportFacilityApi';
 import FilterBar from './FilterBar.vue';
 import SportFacilityForm from './SportFacilityForm.vue';
 import FacilityPreviewCard from './FacilityPreviewCard.vue';
 import FacilityListView from './FacilityListView.vue';
+import FacilityDetailSheet from './FacilityDetailSheet.vue';
 
-const emit = defineEmits(['location-changed']);
+const props = defineProps({
+  isAuthenticated: { type: Boolean, default: false },
+  favoriteIds: { type: Array, default: () => [] },
+});
+
+const emit = defineEmits(['location-changed', 'toggle-favorite']);
 
 const mapContainer = ref(null);
 const availableSportTypes = ref([]);
 const facilities = ref([]);
 const selectedFacility = ref(null);
+const detailFacility = ref(null);
 const viewMode = ref('map');
 const statusMessage = ref('Lade Sportplätze...');
 const errorMessage = ref('');
@@ -125,6 +131,11 @@ const selectFacilityFromList = (facility) => {
   }, 50);
 };
 
+const isFavorite = (facility) => {
+  if (!facility?.id) return false;
+  return props.favoriteIds.includes(facility.id);
+};
+
 const locateUser = () => {
   if (!navigator.geolocation || !map) return;
   navigator.geolocation.getCurrentPosition(
@@ -226,7 +237,7 @@ onMounted(async () => {
   <div class="map-wrapper">
     <FilterBar
       :sport-types="availableSportTypes"
-      :is-authenticated="Boolean(keycloak.authenticated)"
+      :is-authenticated="props.isAuthenticated"
       :form-open="formOpen"
       @search="refreshSportFacilities"
       @toggle-form="toggleForm"
@@ -261,7 +272,13 @@ onMounted(async () => {
             Liste anzeigen
           </button>
 
-          <FacilityPreviewCard v-if="selectedFacility" :facility="selectedFacility" />
+          <div
+            v-if="selectedFacility"
+            class="preview-click-wrap"
+            @click="detailFacility = selectedFacility"
+          >
+            <FacilityPreviewCard :facility="selectedFacility" />
+          </div>
         </div>
       </div>
 
@@ -286,6 +303,14 @@ onMounted(async () => {
         @error="(msg) => (errorMessage = msg)"
       />
     </div>
+
+    <!-- DETAIL-SHEET -->
+    <FacilityDetailSheet
+      :facility="detailFacility"
+      :is-favorite="isFavorite(detailFacility)"
+      @close="detailFacility = null"
+      @toggle-favorite="(facility) => emit('toggle-favorite', facility)"
+    />
   </div>
 </template>
 
@@ -325,6 +350,12 @@ onMounted(async () => {
   background-color: var(--brand-dark, #14241e); color: #fff;
   font-size: 0.85rem; font-weight: 700; cursor: pointer;
   box-shadow: 0 6px 18px rgba(20, 36, 30, 0.25);
+}
+
+.preview-click-wrap {
+  width: 100%;
+  pointer-events: auto;
+  cursor: pointer;
 }
 </style>
 

@@ -1,5 +1,5 @@
 # ---- Build-Stage ----
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /app
 
 # Maven-Wrapper und pom zuerst kopieren, damit Dependencies gecacht werden
@@ -11,7 +11,7 @@ COPY src/ src/
 RUN ./mvnw -B package -DskipTests
 
 # ---- Runtime-Stage ----
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 RUN groupadd --system spring && useradd --system --gid spring spring
