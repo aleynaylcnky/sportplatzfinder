@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import de.sportplatzfinder.backend.services.SportTypeService;
-import de.sportplatzfinder.backend.services.SportTypeService.SportTypeResponse;
+import de.sportplatzfinder.backend.dto.SportTypeResponse;
 
 @RestController
 @RequestMapping("/api/sport-types")

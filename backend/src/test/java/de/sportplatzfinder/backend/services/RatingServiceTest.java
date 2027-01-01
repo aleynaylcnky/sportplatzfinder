@@ -29,8 +29,8 @@ import de.sportplatzfinder.backend.model.Status;
 import de.sportplatzfinder.backend.model.User;
 import de.sportplatzfinder.backend.repository.RatingRepository;
 import de.sportplatzfinder.backend.repository.SportFacilityRepository;
-import de.sportplatzfinder.backend.services.RatingService.RatingRequest;
-import de.sportplatzfinder.backend.services.RatingService.RatingResponse;
+import de.sportplatzfinder.backend.dto.RatingRequest;
+import de.sportplatzfinder.backend.dto.RatingResponse;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

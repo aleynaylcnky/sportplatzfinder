@@ -23,8 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.sportplatzfinder.backend.model.Status;
 import de.sportplatzfinder.backend.services.SportFacilityService;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityDetailResponse;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityDetailResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityResponse;
 
 @WebMvcTest(SportFacilityController.class)
 class SportFacilityControllerTest {

@@ -25,8 +25,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.sportplatzfinder.backend.services.RatingService;
-import de.sportplatzfinder.backend.services.RatingService.RatingRequest;
-import de.sportplatzfinder.backend.services.RatingService.RatingResponse;
+import de.sportplatzfinder.backend.dto.RatingRequest;
+import de.sportplatzfinder.backend.dto.RatingResponse;
 
 @WebMvcTest(RatingController.class)
 class RatingControllerTest {

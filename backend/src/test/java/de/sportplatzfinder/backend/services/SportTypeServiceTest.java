@@ -15,7 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import de.sportplatzfinder.backend.model.SportType;
 import de.sportplatzfinder.backend.repository.SportTypeRepository;
-import de.sportplatzfinder.backend.services.SportTypeService.SportTypeResponse;
+import de.sportplatzfinder.backend.dto.SportTypeResponse;
 
 @ExtendWith(MockitoExtension.class)
 class SportTypeServiceTest {

@@ -2,7 +2,6 @@ package de.sportplatzfinder.backend.services;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -13,13 +12,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.sportplatzfinder.backend.dto.SportFacilityDetailResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityRequest;
+import de.sportplatzfinder.backend.dto.SportFacilityResponse;
 import de.sportplatzfinder.backend.model.SportFacility;
 import de.sportplatzfinder.backend.model.SportType;
 import de.sportplatzfinder.backend.model.Status;
 import de.sportplatzfinder.backend.repository.RatingRepository;
 import de.sportplatzfinder.backend.repository.SportFacilityRepository;
 import de.sportplatzfinder.backend.repository.SportTypeRepository;
-import jakarta.validation.constraints.*;
 
 @Service
 public class SportFacilityService {
@@ -42,44 +43,6 @@ public class SportFacilityService {
         this.currentUserResolver = currentUserResolver;
     }
 
-    // ---------- Request / Response ----------
-
-    public record SportFacilityRequest(
-            @NotBlank @Size(max = 150) String name,
-            String description,
-            @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
-            @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
-            @Size(max = 100) String surface,
-            Boolean lighting,
-            @PositiveOrZero Integer numberOfHoops,
-            @PositiveOrZero Integer numberOfGoals,
-            @PositiveOrZero Integer numberOfPitches,
-            Boolean freeOfCharge,
-            @NotEmpty Set<Long> sportTypeIds) {
-    }
-
-    public record SportFacilityResponse(
-            long id,
-            String name,
-            String description,
-            double latitude,
-            double longitude,
-            String surface,
-            Boolean lighting,
-            Integer numberOfHoops,
-            Integer numberOfGoals,
-            Integer numberOfPitches,
-            Boolean freeOfCharge,
-            Status status,
-            List<String> sportTypes) {
-    }
-
-    public record SportFacilityDetailResponse(
-            SportFacilityResponse sportFacility,
-            Double averageRating,
-            int ratingCount) {
-    }
-
     /**
      * Suche nach freigegebenen Sportplätzen. Alle Filter sind optional und werden kombiniert.
      * Für die Umkreissuche müssen latitude, longitude und radius (in Metern) zusammen angegeben werden.
@@ -96,34 +59,23 @@ public class SportFacilityService {
                     "Für die Umkreissuche werden latitude, longitude und ein positiver radius benötigt");
         }
 
-        // Verbessern: Am besten suchen und filtern über datenbank weil unten nochmal gefilter wird.
-        List<SportFacility> results;
-        if (radiusSearch) { 
-            results = sportFacilityRepository.findActiveInRadius(latitude, longitude, radius);
-        } else if (name != null && !name.isBlank()) {
-            results = sportFacilityRepository.findByNameContainingIgnoreCaseAndStatus(name.trim(), Status.APPROVED);
-        } else {
-            results = sportFacilityRepository.findByStatus(Status.APPROVED);
-        }
+        // Alle Filter werden in einer Datenbankabfrage kombiniert, leere Filter werden als null übergeben.
+        List<SportFacility> results = sportFacilityRepository.searchApproved(
+                toContainsPattern(name), blankToNull(sportType), latitude, longitude, radius);
 
         return results.stream()
-                .filter(s -> name == null || name.isBlank()
-                        || s.getName().toLowerCase().contains(name.trim().toLowerCase()))
-                .filter(s -> sportType == null || sportType.isBlank()
-                        || s.getSportTypes().stream().anyMatch(t -> t.getName().equalsIgnoreCase(sportType.trim())))
                 .map(SportFacilityService::toResponse)
                 .toList();
     }
 
-    // Auch hier das gleiche verbessern.
     @Transactional(readOnly = true)
     public SportFacilityDetailResponse getDetails(long id) {
-        SportFacility sportFacility = sportFacilityRepository.findById(id)
-                .filter(s -> s.getStatus() == Status.APPROVED)
+        // Status-Filter und Zählung passieren in der Datenbank
+        SportFacility sportFacility = sportFacilityRepository.findByIdAndStatus(id, Status.APPROVED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sportplatz nicht gefunden"));
 
         Double averageRating = ratingRepository.findAverageStars(id);
-        int ratingCount = ratingRepository.findBySportFacilityId(id).size();
+        int ratingCount = Math.toIntExact(ratingRepository.countBySportFacilityId(id));
         return new SportFacilityDetailResponse(toResponse(sportFacility), averageRating, ratingCount);
     }
 
@@ -146,6 +98,20 @@ public class SportFacilityService {
     }
 
     // ---------- Hilfsmethoden ----------
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Baut ein LIKE-Muster "%name%"; %, _ und \ aus der Eingabe werden maskiert, damit sie wörtlich gesucht werden. */
+    private static String toContainsPattern(String name) {
+        String trimmed = blankToNull(name);
+        if (trimmed == null) {
+            return null;
+        }
+        String escaped = trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return "%" + escaped + "%";
+    }
 
     private static SportFacilityResponse toResponse(SportFacility sportFacility) {
         List<String> sportTypes = sportFacility.getSportTypes().stream()

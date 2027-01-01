@@ -8,8 +8,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import de.sportplatzfinder.backend.services.RatingService;
-import de.sportplatzfinder.backend.services.RatingService.RatingRequest;
-import de.sportplatzfinder.backend.services.RatingService.RatingResponse;
+import de.sportplatzfinder.backend.dto.RatingRequest;
+import de.sportplatzfinder.backend.dto.RatingResponse;
 import jakarta.validation.Valid;
 
 @RestController

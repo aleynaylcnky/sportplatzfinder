@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import de.sportplatzfinder.backend.dto.SportTypeResponse;
 import de.sportplatzfinder.backend.model.SportType;
 import de.sportplatzfinder.backend.repository.SportTypeRepository;
 
@@ -16,11 +17,6 @@ public class SportTypeService {
 
     public SportTypeService(SportTypeRepository sportTypeRepository) {
         this.sportTypeRepository = sportTypeRepository;
-    }
-
-    // ---------- Request / Response ----------
-
-    public record SportTypeResponse(long id, String name) {
     }
 
     /** Alle Sportarten alphabetisch sortiert, z. B. für Suchfilter und das Einreichungsformular. */

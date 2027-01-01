@@ -8,9 +8,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import de.sportplatzfinder.backend.services.SportFacilityService;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityDetailResponse;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityRequest;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityDetailResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityRequest;
+import de.sportplatzfinder.backend.dto.SportFacilityResponse;
 import jakarta.validation.Valid;
 
 @RestController

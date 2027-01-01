@@ -16,7 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import de.sportplatzfinder.backend.services.SportTypeService;
-import de.sportplatzfinder.backend.services.SportTypeService.SportTypeResponse;
+import de.sportplatzfinder.backend.dto.SportTypeResponse;
 
 @WebMvcTest(SportTypeController.class)
 class SportTypeControllerTest {

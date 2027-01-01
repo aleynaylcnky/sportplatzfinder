@@ -29,9 +29,9 @@ import de.sportplatzfinder.backend.model.User;
 import de.sportplatzfinder.backend.repository.RatingRepository;
 import de.sportplatzfinder.backend.repository.SportFacilityRepository;
 import de.sportplatzfinder.backend.repository.SportTypeRepository;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityDetailResponse;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityRequest;
-import de.sportplatzfinder.backend.services.SportFacilityService.SportFacilityResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityDetailResponse;
+import de.sportplatzfinder.backend.dto.SportFacilityRequest;
+import de.sportplatzfinder.backend.dto.SportFacilityResponse;
 
 @ExtendWith(MockitoExtension.class)
 class SportFacilityServiceTest {
@@ -67,7 +67,7 @@ class SportFacilityServiceTest {
 
     @Test
     void searchWithoutFiltersReturnsApprovedSportFacilities() {
-        when(sportFacilityRepository.findByStatus(Status.APPROVED))
+        when(sportFacilityRepository.searchApproved(null, null, null, null, null))
                 .thenReturn(List.of(sportFacility(1, "Bolzplatz", Status.APPROVED, "Fußball")));
 
         List<SportFacilityResponse> result = sportFacilityService.search(null, null, null, null, null);
@@ -81,16 +81,30 @@ class SportFacilityServiceTest {
     }
 
     @Test
-    void searchCombinesRadiusNameAndSportType() {
-        when(sportFacilityRepository.findActiveInRadius(50.1, 8.6, 5000))
-                .thenReturn(List.of(
-                        sportFacility(1, "Bolzplatz Nord", Status.APPROVED, "Fußball"),
-                        sportFacility(2, "Bolzplatz Süd", Status.APPROVED, "Basketball"),
-                        sportFacility(3, "Halle", Status.APPROVED, "Fußball")));
+    void searchPassesAllFiltersToOneDatabaseQuery() {
+        when(sportFacilityRepository.searchApproved("%bolz%", "Fußball", 50.1, 8.6, 5000.0))
+                .thenReturn(List.of(sportFacility(1, "Bolzplatz Nord", Status.APPROVED, "Fußball")));
 
-        List<SportFacilityResponse> result = sportFacilityService.search("bolz", "fußball", 50.1, 8.6, 5000.0);
+        List<SportFacilityResponse> result = sportFacilityService.search(" bolz ", " Fußball ", 50.1, 8.6, 5000.0);
 
         assertThat(result).extracting(SportFacilityResponse::id).containsExactly(1L);
+    }
+
+    @Test
+    void searchTreatsBlankFiltersAsNotSet() {
+        when(sportFacilityRepository.searchApproved(null, null, null, null, null)).thenReturn(List.of());
+
+        assertThat(sportFacilityService.search("  ", "", null, null, null)).isEmpty();
+        verify(sportFacilityRepository).searchApproved(null, null, null, null, null);
+    }
+
+    @Test
+    void searchEscapesLikeWildcardsInName() {
+        when(sportFacilityRepository.searchApproved("%100\\%\\_platz%", null, null, null, null)).thenReturn(List.of());
+
+        sportFacilityService.search("100%_platz", null, null, null, null);
+
+        verify(sportFacilityRepository).searchApproved("%100\\%\\_platz%", null, null, null, null);
     }
 
     @Test
@@ -102,17 +116,20 @@ class SportFacilityServiceTest {
 
     @Test
     void detailsOfUnapprovedSportFacilityReturnNotFound() {
-        when(sportFacilityRepository.findById(5L)).thenReturn(Optional.of(sportFacility(5, "Neu", Status.PENDING)));
+        // Nicht freigegebene Plätze findet die DB-Abfrage (Status = APPROVED) nicht
+        when(sportFacilityRepository.findByIdAndStatus(5L, Status.APPROVED)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> sportFacilityService.getDetails(5L))
                 .satisfies(e -> assertThat(statusOf(e)).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(ratingRepository);
     }
 
     @Test
     void detailsContainRatingStatistics() {
-        when(sportFacilityRepository.findById(1L)).thenReturn(Optional.of(sportFacility(1, "Bolzplatz", Status.APPROVED)));
+        when(sportFacilityRepository.findByIdAndStatus(1L, Status.APPROVED))
+                .thenReturn(Optional.of(sportFacility(1, "Bolzplatz", Status.APPROVED)));
         when(ratingRepository.findAverageStars(1L)).thenReturn(4.5);
-        when(ratingRepository.findBySportFacilityId(1L)).thenReturn(List.of(mock(), mock()));
+        when(ratingRepository.countBySportFacilityId(1L)).thenReturn(2L);
 
         SportFacilityDetailResponse result = sportFacilityService.getDetails(1L);
 

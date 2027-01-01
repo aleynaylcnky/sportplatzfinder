@@ -1,7 +1,6 @@
 
 package de.sportplatzfinder.backend.services;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -9,14 +8,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.sportplatzfinder.backend.dto.CorrectionReportRequest;
+import de.sportplatzfinder.backend.dto.CorrectionReportResponse;
 import de.sportplatzfinder.backend.model.CorrectionReport;
 import de.sportplatzfinder.backend.model.SportFacility;
-import de.sportplatzfinder.backend.model.Status;
 import de.sportplatzfinder.backend.model.User;
 import de.sportplatzfinder.backend.repository.CorrectionReportRepository;
 import de.sportplatzfinder.backend.repository.SportFacilityRepository;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 
 @Service
 public class CorrectionReportService {
@@ -32,20 +30,6 @@ public class CorrectionReportService {
         this.correctionReportRepository = correctionReportRepository;
         this.sportFacilityRepository = sportFacilityRepository;
         this.currentUserResolver = currentUserResolver;
-    }
-
-    // ---------- Request / Response ----------
-
-    public record CorrectionReportRequest(
-            @NotBlank @Size(max = 2000) String description) {
-    }
-
-    public record CorrectionReportResponse(
-            long id,
-            long sportFacilityId,
-            String description,
-            Status status,
-            LocalDateTime createdAt) {
     }
 
     // ---------- Korrekturmeldungen ----------
